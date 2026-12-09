@@ -3,11 +3,11 @@
    Color, surface, and type only: no layout, grid, or behavior rules. */
 
 .app-shell {
-  --calm-paper: #eef6fc;
+  --calm-paper: #c9d8e8;
   --calm-card: #ffffff;
   --calm-ink: #1c2b33;
   --calm-muted: #5e6f76;
-  --calm-line: rgba(18, 42, 52, 0.16);
+  --calm-line: #b7c6d6;
   --calm-navy: #1a3946;
   --calm-navy-deep: #122a34;
   --calm-sand: #f8fafc;
@@ -114,10 +114,14 @@
 .app-shell .cms-hero,
 .app-shell .cust-hero,
 .app-shell .wa-hero,
-.app-shell .prc-hero {
-  background: var(--calm-card);
+.app-shell .prc-hero,
+.app-shell .bk-hero,
+.app-shell .quotes-hero,
+.app-shell .prov-hero,
+.app-shell .fx-hero {
+  background: #ffffff;
   border: 1px solid var(--calm-line);
-  box-shadow: 0 1px 2px rgba(18, 42, 52, 0.05);
+  box-shadow: 0 8px 22px rgba(15, 51, 64, 0.12);
 }
 
 .app-shell .dash-quick-card,

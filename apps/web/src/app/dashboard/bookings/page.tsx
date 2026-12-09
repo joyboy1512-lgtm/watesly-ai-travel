@@ -639,6 +639,7 @@ export default function BookingsPage() {
                 type="checkbox"
                 checked={allOn}
                 onChange={(e) => toggleAll(e.target.checked)}
+                aria-label={en ? "Select all" : "تحديد الكل"}
               />
               <span>
                 {en
@@ -691,6 +692,62 @@ export default function BookingsPage() {
           {error ? <p className="bk-msg err">{error}</p> : null}
           {ok ? <p className="bk-msg ok">{ok}</p> : null}
         </section>
+
+        {!loading && rows.length > 0 ? (
+          <section className="bk-mobile-totals" aria-label={en ? "Filtered totals" : "إجمالي النتائج المفلترة"}>
+            <label className="bk-mobile-select">
+              <input
+                type="checkbox"
+                checked={allOn}
+                onChange={(e) => toggleAll(e.target.checked)}
+                aria-label={en ? "Select all" : "تحديد الكل"}
+              />
+              <span>{en ? "Select all" : "تحديد الكل"}</span>
+            </label>
+            <p className="bk-mobile-totals-title">
+              {en
+                ? `Filtered total · ${rows.length} bookings`
+                : `إجمالي النتائج المفلترة · ${rows.length} حجز`}
+            </p>
+            {totals.map(([currency, sum]) => (
+              <article key={currency} className="bk-mobile-total">
+                <strong dir="ltr">{currency}</strong>
+                {show("sell") ? (
+                  <p>
+                    <span>{colLabel.sell}</span>
+                    <b dir="ltr">{formatMoneyMinor(sum.sell, currency)}</b>
+                  </p>
+                ) : null}
+                {show("cost") ? (
+                  <p>
+                    <span>{colLabel.cost}</span>
+                    <b dir="ltr">{formatMoneyMinor(sum.cost, currency)}</b>
+                  </p>
+                ) : null}
+                {show("profit") ? (
+                  <p>
+                    <span>{colLabel.profit}</span>
+                    <b dir="ltr" className={sum.profit < 0 ? "is-loss" : "is-profit"}>
+                      {formatMoneyMinor(sum.profit, currency)}
+                    </b>
+                  </p>
+                ) : null}
+                {show("paid") ? (
+                  <>
+                    <p>
+                      <span>{en ? "Paid" : "المدفوع"}</span>
+                      <b dir="ltr">{formatMoneyMinor(sum.paid, currency)}</b>
+                    </p>
+                    <p>
+                      <span>{en ? "Balance" : "المتبقي"}</span>
+                      <b dir="ltr">{formatMoneyMinor(sum.remaining, currency)}</b>
+                    </p>
+                  </>
+                ) : null}
+              </article>
+            ))}
+          </section>
+        ) : null}
 
         <div className="bk-table-wrap">
           <table

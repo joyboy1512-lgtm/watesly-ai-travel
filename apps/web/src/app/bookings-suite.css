@@ -488,6 +488,10 @@
   }
 }
 
+.bk-mobile-totals {
+  display: none;
+}
+
 @media (max-width: 700px) {
   .bk-filter-grid,
   .bk-filter-row-search,
@@ -545,6 +549,73 @@
 
   .bk-row-actions .btn {
     min-height: 2.4rem;
+  }
+
+  .bk-mobile-totals {
+    display: grid;
+    gap: 0.55rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .bk-mobile-select {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 2.4rem;
+    color: #0f3340;
+    font-weight: 800;
+  }
+
+  .bk-mobile-select input {
+    width: 1.15rem;
+    height: 1.15rem;
+  }
+
+  .bk-mobile-totals-title {
+    margin: 0;
+    color: #0f3340;
+    font-weight: 800;
+  }
+
+  .bk-mobile-total {
+    display: grid;
+    gap: 0.28rem;
+    padding: 0.7rem 0.75rem;
+    border: 1px solid rgba(15, 51, 64, 0.14);
+    border-inline-start: 4px solid #d8a35e;
+    border-radius: 12px;
+    background: #fffaf2;
+  }
+
+  .bk-mobile-total strong {
+    color: #0f3340;
+    font-size: 0.95rem;
+  }
+
+  .bk-mobile-total p {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin: 0;
+  }
+
+  .bk-mobile-total span {
+    color: #5f7470;
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+
+  .bk-mobile-total b {
+    color: #111;
+    font-size: 0.86rem;
+  }
+
+  .bk-mobile-total b.is-profit {
+    color: #145c3b;
+  }
+
+  .bk-mobile-total b.is-loss {
+    color: #8a2f2f;
   }
 }
 

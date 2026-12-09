@@ -3,14 +3,14 @@
    Color, surface, and type only: no layout, grid, or behavior rules. */
 
 .app-shell {
-  --calm-paper: #d7d0c3;
+  --calm-paper: #eef6fc;
   --calm-card: #ffffff;
   --calm-ink: #1c2b33;
   --calm-muted: #5e6f76;
   --calm-line: rgba(18, 42, 52, 0.16);
   --calm-navy: #1a3946;
   --calm-navy-deep: #122a34;
-  --calm-sand: #f6efe4;
+  --calm-sand: #f8fafc;
   --calm-gold: #8d6840;
   background: var(--calm-paper);
   color: var(--calm-ink);

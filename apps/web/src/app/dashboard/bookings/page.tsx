@@ -9,7 +9,8 @@ import {
 } from "@/components/dashboard/DashDateCell";
 import { DashLtr, useDashI18n } from "@/lib/dashboard-i18n";
 import { apiFetch, getSession } from "@/lib/api";
-import { formatAmountMinor } from "@/lib/format";
+import { formatMoneyMinor } from "@/lib/format";
+import { bookingNextAction, formatDeskStamp } from "../sales-desk";
 import "../../bookings-suite.css";
 import {
   bookingCurrency,
@@ -157,6 +158,7 @@ export default function BookingsPage() {
   const i18n = useDashI18n();
   const en = i18n.lang === "en";
   const [rows, setRows] = useState<Booking[]>([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [ok, setOk] = useState("");
   const [q, setQ] = useState("");
@@ -222,20 +224,24 @@ export default function BookingsPage() {
   }, [rows]);
 
   async function load() {
-    const params = new URLSearchParams();
-    if (q.trim()) params.set("q", q.trim());
-    if (status) params.set("status", status);
-    if (serviceType) params.set("serviceType", serviceType);
-    if (bookedFrom) params.set("bookedFrom", bookedFrom);
-    if (bookedTo) params.set("bookedTo", bookedTo);
-    if (travelFrom) params.set("travelFrom", travelFrom);
-    if (travelTo) params.set("travelTo", travelTo);
-    if (origin.trim()) params.set("origin", origin.trim());
-    if (destination.trim()) params.set("destination", destination.trim());
-    const qs = params.toString();
-    const next = await apiFetch<Booking[]>(`/bookings${qs ? `?${qs}` : ""}`);
-    setRows(next);
-    setSelected((prev) => prev.filter((id) => next.some((row) => row.id === id)));
+    try {
+      const params = new URLSearchParams();
+      if (q.trim()) params.set("q", q.trim());
+      if (status) params.set("status", status);
+      if (serviceType) params.set("serviceType", serviceType);
+      if (bookedFrom) params.set("bookedFrom", bookedFrom);
+      if (bookedTo) params.set("bookedTo", bookedTo);
+      if (travelFrom) params.set("travelFrom", travelFrom);
+      if (travelTo) params.set("travelTo", travelTo);
+      if (origin.trim()) params.set("origin", origin.trim());
+      if (destination.trim()) params.set("destination", destination.trim());
+      const qs = params.toString();
+      const next = await apiFetch<Booking[]>(`/bookings${qs ? `?${qs}` : ""}`);
+      setRows(next);
+      setSelected((prev) => prev.filter((id) => next.some((row) => row.id === id)));
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -397,11 +403,11 @@ export default function BookingsPage() {
         ["status", i18n.status(row.status)],
         ["pax", String(bookingTravelerCount(row))],
         ["currency", currency],
-        ["sell", formatAmountMinor(sell, currency)],
-        ["cost", formatAmountMinor(cost, currency)],
-        ["profit", formatAmountMinor(sell - cost, currency)],
-        ["paid", formatAmountMinor(paid, currency)],
-        ["paid", formatAmountMinor(remaining, currency)],
+        ["sell", formatMoneyMinor(sell, currency)],
+        ["cost", formatMoneyMinor(cost, currency)],
+        ["profit", formatMoneyMinor(sell - cost, currency)],
+        ["paid", formatMoneyMinor(paid, currency)],
+        ["paid", formatMoneyMinor(remaining, currency)],
         ["booked", formatDay(row.createdAt)],
       ];
       return cells
@@ -633,6 +639,7 @@ export default function BookingsPage() {
                 type="checkbox"
                 checked={allOn}
                 onChange={(e) => toggleAll(e.target.checked)}
+                aria-label={en ? "Select all" : "تحديد الكل"}
               />
               <span>
                 {en
@@ -686,12 +693,67 @@ export default function BookingsPage() {
           {ok ? <p className="bk-msg ok">{ok}</p> : null}
         </section>
 
+        {!loading && rows.length > 0 ? (
+          <section className="bk-mobile-totals" aria-label={en ? "Filtered totals" : "إجمالي النتائج المفلترة"}>
+            <label className="bk-mobile-select">
+              <input
+                type="checkbox"
+                checked={allOn}
+                onChange={(e) => toggleAll(e.target.checked)}
+                aria-label={en ? "Select all" : "تحديد الكل"}
+              />
+              <span>{en ? "Select all" : "تحديد الكل"}</span>
+            </label>
+            <p className="bk-mobile-totals-title">
+              {en
+                ? `Filtered total · ${rows.length} bookings`
+                : `إجمالي النتائج المفلترة · ${rows.length} حجز`}
+            </p>
+            {totals.map(([currency, sum]) => (
+              <article key={currency} className="bk-mobile-total">
+                <strong dir="ltr">{currency}</strong>
+                {show("sell") ? (
+                  <p>
+                    <span>{colLabel.sell}</span>
+                    <b dir="ltr">{formatMoneyMinor(sum.sell, currency)}</b>
+                  </p>
+                ) : null}
+                {show("cost") ? (
+                  <p>
+                    <span>{colLabel.cost}</span>
+                    <b dir="ltr">{formatMoneyMinor(sum.cost, currency)}</b>
+                  </p>
+                ) : null}
+                {show("profit") ? (
+                  <p>
+                    <span>{colLabel.profit}</span>
+                    <b dir="ltr" className={sum.profit < 0 ? "is-loss" : "is-profit"}>
+                      {formatMoneyMinor(sum.profit, currency)}
+                    </b>
+                  </p>
+                ) : null}
+                {show("paid") ? (
+                  <>
+                    <p>
+                      <span>{en ? "Paid" : "المدفوع"}</span>
+                      <b dir="ltr">{formatMoneyMinor(sum.paid, currency)}</b>
+                    </p>
+                    <p>
+                      <span>{en ? "Balance" : "المتبقي"}</span>
+                      <b dir="ltr">{formatMoneyMinor(sum.remaining, currency)}</b>
+                    </p>
+                  </>
+                ) : null}
+              </article>
+            ))}
+          </section>
+        ) : null}
+
         <div className="bk-table-wrap">
           <table
             className="bk-table"
-            style={{
-              minWidth: `${Math.max(720, 220 + pickerKeys().filter(show).length * 118)}px`,
-            }}
+            hidden={loading}
+            style={{ minWidth: "980px" }}
           >
             <thead>
               <tr>
@@ -725,6 +787,7 @@ export default function BookingsPage() {
                 const cost = Number(row.totalCostAmount) || 0;
                 const profit = sell - cost;
                 const remaining = Math.max(0, sell - paid);
+                const next = bookingNextAction(row.status, remaining);
                 const currency = bookingCurrency(row);
                 const pax = bookingTravelerCount(row);
                 const phone = bookingPhone(row);
@@ -739,14 +802,14 @@ export default function BookingsPage() {
                       />
                     </td>
                     {show("ref") ? (
-                      <td>
+                      <td data-label={colLabel.ref}>
                         <Link className="dash-ltr" dir="ltr" href={`/dashboard/bookings/${row.id}`}>
                           {(row.providerBookingRef || row.id).slice(0, 12)}
                         </Link>
                       </td>
                     ) : null}
                     {show("customer") ? (
-                      <td className="bk-cell-inline">
+                      <td className="bk-cell-inline" data-label={colLabel.customer}>
                         {customerName(row)}
                         {phone ? (
                           <span className="bk-cell-muted">
@@ -757,62 +820,66 @@ export default function BookingsPage() {
                       </td>
                     ) : null}
                     {show("route") ? (
-                      <td className="bk-cell-inline">
+                      <td className="bk-cell-inline" data-label={colLabel.route}>
                         <DashLtr>{routeLabel(row)}</DashLtr>
                       </td>
                     ) : null}
                     {show("travel") ? (
-                      <td>
+                      <td data-label={colLabel.travel}>
                         <DashLtr>{formatDay(bookingTravelDate(row))}</DashLtr>
                       </td>
                     ) : null}
                     {show("status") ? (
-                      <td>
+                      <td data-label={colLabel.status}>
                         <span className={`bk-badge ${row.status}`}>
                           {i18n.status(row.status)}
                         </span>
                       </td>
                     ) : null}
-                    {show("pax") ? <td className="bk-num">{pax}</td> : null}
+                    {show("pax") ? (
+                      <td className="bk-num" data-label={colLabel.pax}>{pax}</td>
+                    ) : null}
                     {show("currency") ? (
-                      <td className="bk-ccy">
+                      <td className="bk-ccy" data-label={colLabel.currency}>
                         <DashLtr>{currency}</DashLtr>
                       </td>
                     ) : null}
                     {show("sell") ? (
-                      <td className="bk-num">{formatAmountMinor(sell, currency)}</td>
+                      <td className="bk-num" data-label={colLabel.sell}>{formatMoneyMinor(sell, currency)}</td>
                     ) : null}
                     {show("cost") ? (
-                      <td className="bk-num">{formatAmountMinor(cost, currency)}</td>
+                      <td className="bk-num" data-label={colLabel.cost}>{formatMoneyMinor(cost, currency)}</td>
                     ) : null}
                     {show("profit") ? (
-                      <td className={`bk-num ${profit < 0 ? "is-loss" : "is-profit"}`}>
-                        {formatAmountMinor(profit, currency)}
+                      <td className={`bk-num ${profit < 0 ? "is-loss" : "is-profit"}`} data-label={colLabel.profit}>
+                        {formatMoneyMinor(profit, currency)}
                       </td>
                     ) : null}
                     {show("paid") ? (
-                      <td className="bk-pay">
-                        {formatAmountMinor(paid, currency)}
+                      <td className="bk-pay" data-label={colLabel.paid}>
+                        {formatMoneyMinor(paid, currency)}
                         {" · "}
                         {remaining > 0
-                          ? `${en ? "Bal." : "متبقي"} ${formatAmountMinor(remaining, currency)}`
+                          ? `${en ? "Bal." : "متبقي"} ${formatMoneyMinor(remaining, currency)}`
                           : en
                             ? "Complete"
                             : "مكتمل"}
                       </td>
                     ) : null}
-                    {show("booked") ? <td>{formatDay(row.createdAt)}</td> : null}
-                    <td>
+                    {show("booked") ? (
+                      <td data-label={colLabel.booked}>{formatDeskStamp(row.createdAt, en ? "en" : "ar")}</td>
+                    ) : null}
+                    <td data-label={i18n.c("actions")}>
                       <div className="bk-row-actions">
                         <Link
-                          className="btn secondary bk-mini"
+                          className={`btn bk-mini${next === "open" ? " bk-primary" : " secondary"}`}
                           href={`/dashboard/bookings/${row.id}`}
                         >
                           {en ? "Open" : "تفاصيل"}
                         </Link>
                         <button
                           type="button"
-                          className="btn bk-mini"
+                          className="btn secondary bk-mini"
                           onClick={() => printRows([row])}
                         >
                           {en ? "Print" : "طباعة"}
@@ -820,7 +887,7 @@ export default function BookingsPage() {
                         {row.status === "on_hold" || row.status === "draft" ? (
                           <button
                             type="button"
-                            className="btn bk-mini"
+                            className={`btn bk-mini${next === "issue" ? " bk-primary" : " secondary"}`}
                             onClick={() => void issue(row.id)}
                           >
                             {en ? "Issue" : "إصدار"}
@@ -828,7 +895,7 @@ export default function BookingsPage() {
                         ) : null}
                         <button
                           type="button"
-                          className="btn secondary bk-mini"
+                          className={`btn bk-mini${next === "pay" ? " bk-primary" : " secondary"}`}
                           onClick={() => void pay(row.id, remaining || row.totalSellAmount)}
                         >
                           {en ? "Pay" : "دفع"}
@@ -863,21 +930,21 @@ export default function BookingsPage() {
                       </td>
                     ) : null}
                     {show("sell") ? (
-                      <td className="bk-num">{formatAmountMinor(sum.sell, currency)}</td>
+                      <td className="bk-num">{formatMoneyMinor(sum.sell, currency)}</td>
                     ) : null}
                     {show("cost") ? (
-                      <td className="bk-num">{formatAmountMinor(sum.cost, currency)}</td>
+                      <td className="bk-num">{formatMoneyMinor(sum.cost, currency)}</td>
                     ) : null}
                     {show("profit") ? (
                       <td className={`bk-num ${sum.profit < 0 ? "is-loss" : "is-profit"}`}>
-                        {formatAmountMinor(sum.profit, currency)}
+                        {formatMoneyMinor(sum.profit, currency)}
                       </td>
                     ) : null}
                     {show("paid") ? (
                       <td className="bk-pay">
-                        {formatAmountMinor(sum.paid, currency)}
+                        {formatMoneyMinor(sum.paid, currency)}
                         {" · "}
-                        {en ? "Bal." : "متبقي"} {formatAmountMinor(sum.remaining, currency)}
+                        {en ? "Bal." : "متبقي"} {formatMoneyMinor(sum.remaining, currency)}
                       </td>
                     ) : null}
                     {tailSpan ? <td colSpan={tailSpan} /> : null}
@@ -886,7 +953,11 @@ export default function BookingsPage() {
               </tfoot>
             ) : null}
           </table>
-          {rows.length === 0 ? (
+          {loading ? (
+            <p className="bk-empty" role="status">
+              {en ? "Loading bookings…" : "جارٍ تحميل الحجوزات…"}
+            </p>
+          ) : rows.length === 0 ? (
             <p className="bk-empty">
               {en ? "No matching bookings." : "لا توجد حجوزات مطابقة."}
             </p>

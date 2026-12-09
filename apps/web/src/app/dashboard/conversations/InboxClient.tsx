@@ -7,6 +7,7 @@ import { AppShell } from "@/components/AppShell";
 import { useDashI18n } from "@/lib/dashboard-i18n";
 import { apiFetch, apiUpload, getSession } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { conversationNextLabel, kuwaitDayKey } from "../sales-desk";
 import "../../conversations-inbox.css";
 import "../../inbox-brand-chrome.css";
 
@@ -140,63 +141,42 @@ function formatMsgTime(value: string) {
 
 function formatListTime(value?: string) {
   if (!value) return "";
-  try {
-    const d = new Date(value);
-    const now = new Date();
-    const sameDay =
-      d.getFullYear() === now.getFullYear() &&
-      d.getMonth() === now.getMonth() &&
-      d.getDate() === now.getDate();
-    if (sameDay) {
-      return new Intl.DateTimeFormat("ar", {
-        hour: "numeric",
-        minute: "2-digit",
-        hour12: true,
-      }).format(d);
-    }
-    const yesterday = new Date(now);
-    yesterday.setDate(now.getDate() - 1);
-    if (
-      d.getFullYear() === yesterday.getFullYear() &&
-      d.getMonth() === yesterday.getMonth() &&
-      d.getDate() === yesterday.getDate()
-    ) {
-      return "أمس";
-    }
-    return new Intl.DateTimeFormat("ar", {
-      day: "numeric",
-      month: "short",
-    }).format(d);
-  } catch {
-    return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  const key = kuwaitDayKey(d);
+  const today = kuwaitDayKey(new Date());
+  if (key === today) {
+    return d.toLocaleTimeString("ar-KW-u-nu-latn", {
+      timeZone: "Asia/Kuwait",
+      hour: "numeric",
+      minute: "2-digit",
+    });
   }
+  if (key === kuwaitDayKey(new Date(Date.now() - 86_400_000))) return "أمس";
+  return d.toLocaleDateString("ar-KW-u-nu-latn", {
+    timeZone: "Asia/Kuwait",
+    day: "numeric",
+    month: "short",
+  });
 }
 
 function formatDayLabel(value: string) {
   const d = new Date(value);
-  const today = new Date();
-  const yesterday = new Date();
-  yesterday.setDate(today.getDate() - 1);
-  const sameDay = (a: Date, b: Date) =>
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate();
-  if (sameDay(d, today)) return "اليوم";
-  if (sameDay(d, yesterday)) return "أمس";
-  try {
-    return new Intl.DateTimeFormat("ar", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-    }).format(d);
-  } catch {
-    return formatDate(value);
-  }
+  if (Number.isNaN(d.getTime())) return formatDate(value);
+  const key = kuwaitDayKey(d);
+  if (key === kuwaitDayKey(new Date())) return "اليوم";
+  if (key === kuwaitDayKey(new Date(Date.now() - 86_400_000))) return "أمس";
+  return d.toLocaleDateString("ar-KW-u-nu-latn", {
+    timeZone: "Asia/Kuwait",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
 }
 
 function dayKey(value: string) {
   const d = new Date(value);
-  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+  return Number.isNaN(d.getTime()) ? value : kuwaitDayKey(d);
 }
 
 function mediaPreview(msg?: { body?: string | null; type?: string; direction?: string }) {
@@ -428,6 +408,7 @@ export default function InboxClient() {
   const session = getSession();
 
   const [rows, setRows] = useState<ConversationRow[]>([]);
+  const [listLoading, setListLoading] = useState(true);
   const [detail, setDetail] = useState<ConversationDetail | null>(null);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [catalogProducts, setCatalogProducts] = useState<Array<{ id: string; nameAr: string; retailerId: string }>>([]);
@@ -485,9 +466,13 @@ export default function InboxClient() {
   }, [rows, filter, query]);
 
   async function loadList() {
-    const data = await apiFetch<ConversationRow[]>("/conversations");
-    setRows(data);
-    return data;
+    try {
+      const data = await apiFetch<ConversationRow[]>("/conversations");
+      setRows(data);
+      return data;
+    } finally {
+      setListLoading(false);
+    }
   }
 
   async function loadDetail(id: string) {
@@ -758,12 +743,11 @@ export default function InboxClient() {
     await Promise.all([loadList(), loadDetail(detail.id)]);
   }
 
-  const statusLabel =
-    detail?.status === "closed"
-      ? "مغلقة"
-      : detail?.status === "pending"
-        ? "بانتظار الرد"
-        : "مفتوحة";
+  const statusLabel = conversationNextLabel({
+    status: detail?.status,
+    lastDirection: detail?.messages.at(-1)?.direction,
+    lang: en ? "en" : "ar",
+  });
 
   return (
     <AppShell title="المحادثات" dense>
@@ -856,8 +840,16 @@ export default function InboxClient() {
           ) : null}
 
           <div className="wi-conversations">
-            {filtered.length === 0 ? (
-              <p className="wi-empty">لا توجد محادثات. اضغط + لمحاكاة عميل.</p>
+            {listLoading ? (
+              <p className="wi-empty" role="status">
+                {en ? "Loading conversations…" : "جارٍ تحميل المحادثات…"}
+              </p>
+            ) : filtered.length === 0 ? (
+              <p className="wi-empty">
+                {en
+                  ? "No conversations. Use + to simulate a customer."
+                  : "لا توجد محادثات. اضغط + لمحاكاة عميل."}
+              </p>
             ) : (
               filtered.map((row) => {
                 const active = row.id === selectedId;
@@ -887,6 +879,13 @@ export default function InboxClient() {
                         ) : (
                           <span className="wi-pill wa">{channelLabel(row)}</span>
                         )}
+                        <span className="wi-pill">
+                          {conversationNextLabel({
+                            status: row.status,
+                            lastDirection: row.messages[0]?.direction,
+                            lang: en ? "en" : "ar",
+                          })}
+                        </span>
                       </div>
                     </div>
                   </button>

@@ -12,10 +12,11 @@ import {
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
-import { dashLocaleTag, useDashI18n } from "@/lib/dashboard-i18n";
+import { useDashI18n } from "@/lib/dashboard-i18n";
 import { ChatOfferBody } from "@/components/ChatOfferBody";
 import { apiFetch, apiUpload } from "@/lib/api";
 import { encodeChatAttachment } from "@watesly-travel/shared";
+import { assistantNextLabel } from "../sales-desk";
 import "../../assistant.css";
 
 type ToolRow = { name: string; enabled: boolean; reason?: string };
@@ -97,7 +98,8 @@ function formatUsd(value: number | null | undefined) {
 function dayKey(value: string) {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString("ar-KW", {
+  return d.toLocaleDateString("ar-KW-u-nu-latn", {
+    timeZone: "Asia/Kuwait",
     weekday: "long",
     day: "numeric",
     month: "short",
@@ -107,7 +109,13 @@ function dayKey(value: string) {
 function timeLabel(value: string, lang: "ar" | "en" = "ar") {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleTimeString(dashLocaleTag(lang), { hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleString(lang === "en" ? "en-GB" : "ar-KW-u-nu-latn", {
+    timeZone: "Asia/Kuwait",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
 }
 
 function limitInputValue(value: number | null | undefined) {
@@ -202,6 +210,7 @@ function AssistantPageInner() {
 
   const [status, setStatus] = useState<StatusPayload | null>(null);
   const [threads, setThreads] = useState<ThreadRow[]>([]);
+  const [threadsLoading, setThreadsLoading] = useState(true);
   const [threadId, setThreadId] = useState<string | undefined>();
   const [active, setActive] = useState<ThreadRow | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -226,11 +235,15 @@ function AssistantPageInner() {
   const [pendingPreview, setPendingPreview] = useState("");
 
   const loadThreads = useCallback(async () => {
-    const rows = await apiFetch<ThreadRow[]>(
-      `/assistant/threads${channelFilter ? `?channel=${encodeURIComponent(channelFilter)}` : ""}`,
-    );
-    setThreads(rows);
-    return rows;
+    try {
+      const rows = await apiFetch<ThreadRow[]>(
+        `/assistant/threads${channelFilter ? `?channel=${encodeURIComponent(channelFilter)}` : ""}`,
+      );
+      setThreads(rows);
+      return rows;
+    } finally {
+      setThreadsLoading(false);
+    }
   }, [channelFilter]);
 
   const loadReport = useCallback(async (nextPeriod = period) => {
@@ -613,8 +626,14 @@ function AssistantPageInner() {
             </div>
           </div>
           <div className="ta-thread-list">
-            {filteredThreads.length === 0 ? (
-              <p className="ta-empty">لا محادثات في هذا التصفية.</p>
+            {threadsLoading ? (
+              <p className="ta-empty" role="status">
+                {en ? "Loading chats…" : "جارٍ تحميل المحادثات…"}
+              </p>
+            ) : filteredThreads.length === 0 ? (
+              <p className="ta-empty">
+                {en ? "No chats in this filter." : "لا محادثات في هذا التصفية."}
+              </p>
             ) : (
               filteredThreads.map((row) => {
                 const name = threadDisplayName(row, en);
@@ -632,6 +651,14 @@ function AssistantPageInner() {
                       <strong>{name}</strong>
                       {phone ? <em className="ta-thread-phone">{phone}</em> : null}
                       {trip ? <span className="ta-thread-trip">{trip}</span> : null}
+                      <span className="ta-thread-trip">
+                        {assistantNextLabel({
+                          status: row.status,
+                          waitingReply: row.waitingReply,
+                          exhausted: row.exhausted,
+                          lang: en ? "en" : "ar",
+                        })}
+                      </span>
                     </span>
                     <span className="ta-thread-cell-side">
                       <time>{timeLabel(row.updatedAt, i18n.lang)}</time>

@@ -347,10 +347,10 @@
 }
 
 .bk-table {
-  border-collapse: collapse;
+  border-collapse: separate;
   border-spacing: 0;
   width: 100%;
-  min-width: 1240px;
+  min-width: 980px;
 }
 
 .bk-table th,
@@ -369,6 +369,22 @@
   color: #f3f7f4;
   font-weight: 700;
   font-size: 0.78rem;
+}
+
+.bk-table th:last-child,
+.bk-table td:last-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+}
+
+.bk-table th:last-child {
+  z-index: 3;
+  background: #0f3340;
+}
+
+.bk-table td:last-child {
+  background: #fff;
 }
 
 .bk-table tbody tr:nth-child(odd) td {
@@ -483,4 +499,58 @@
   .bk-filter-grid .field.span-2 {
     grid-column: auto;
   }
+
+  .bk-table,
+  .bk-table tbody,
+  .bk-table tr,
+  .bk-table td {
+    display: block;
+    width: 100%;
+    min-width: 0 !important;
+  }
+
+  .bk-table {
+    min-width: 0 !important;
+  }
+
+  .bk-table thead,
+  .bk-table tfoot {
+    display: none;
+  }
+
+  .bk-table tr {
+    padding: 0.45rem 0.35rem 0.7rem;
+    border-bottom: 0.7rem solid #e7f0ed;
+  }
+
+  .bk-table td {
+    border: 0;
+    background: transparent !important;
+    padding: 0.28rem 0.15rem;
+    white-space: normal;
+  }
+
+  .bk-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.12rem;
+    color: #5f7470;
+    font-size: 0.68rem;
+    font-weight: 800;
+  }
+
+  .bk-row-actions {
+    flex-wrap: wrap;
+  }
+
+  .bk-row-actions .btn {
+    min-height: 2.4rem;
+  }
+}
+
+.bk-row-actions .btn.bk-primary {
+  background: #0f3340;
+  border-color: #0f3340;
+  color: #f6ead4;
+  font-weight: 800;
 }

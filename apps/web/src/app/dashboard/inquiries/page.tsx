@@ -18,7 +18,8 @@ import { apiFetch } from "@/lib/api";
 import { DashLtr, useDashI18n } from "@/lib/dashboard-i18n";
 import { saveFlightDraft, saveHotelDraft, saveTransferDraft, saveActivityDraft } from "@/lib/booking-draft";
 import { getPreferredCurrency } from "@/lib/currency";
-import { formatDate, formatMoneyMinor } from "@/lib/format";
+import { formatMoneyMinor } from "@/lib/format";
+import { formatDeskStamp, inquiryNextLabel } from "../sales-desk";
 import {
   collectFlightFacets,
   defaultFlightFilters as shopDefaultFlightFilters,
@@ -508,6 +509,7 @@ export default function InquiriesPage() {
   const i18n = useDashI18n();
   const en = i18n.lang === "en";
   const [rows, setRows] = useState<Inquiry[]>([]);
+  const [listLoading, setListLoading] = useState(true);
   const [mode, setMode] = useState<"flights" | "stays" | "cars" | "activities">(
     "flights",
   );
@@ -695,7 +697,11 @@ export default function InquiriesPage() {
   }, [detailHotelId, detailFlightId]);
 
   async function load() {
-    setRows(await apiFetch<Inquiry[]>("/inquiries"));
+    try {
+      setRows(await apiFetch<Inquiry[]>("/inquiries"));
+    } finally {
+      setListLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -1798,7 +1804,7 @@ export default function InquiriesPage() {
                 disabled={loading}
                 onClick={createAndSearch}
               >
-                {loading ? "..." : "استكشاف"}
+                {loading ? (en ? "Searching…" : "جارٍ البحث…") : en ? "Search" : "ابحث"}
               </button>
             </div>
           ) : null}
@@ -1949,7 +1955,7 @@ export default function InquiriesPage() {
                 disabled={loading}
                 onClick={createAndSearch}
               >
-                {loading ? "..." : "استكشاف"}
+                {loading ? (en ? "Searching…" : "جارٍ البحث…") : en ? "Search" : "ابحث"}
               </button>
             </div>
           ) : null}
@@ -2084,7 +2090,7 @@ export default function InquiriesPage() {
                   disabled={loading}
                   onClick={createAndSearch}
                 >
-                  {loading ? "..." : "استكشاف"}
+                  {loading ? (en ? "Searching…" : "جارٍ البحث…") : en ? "Search" : "ابحث"}
                 </button>
               </div>
             </>
@@ -2182,7 +2188,7 @@ export default function InquiriesPage() {
                 disabled={loading}
                 onClick={createAndSearch}
               >
-                {loading ? "..." : "استكشاف"}
+                {loading ? (en ? "Searching…" : "جارٍ البحث…") : en ? "Search" : "ابحث"}
               </button>
             </div>
           ) : null}
@@ -2448,12 +2454,17 @@ export default function InquiriesPage() {
               <th>{i18n.c("route")}</th>
               <th>{i18n.c("date")}</th>
               <th>{i18n.c("status")}</th>
+              <th>{en ? "Next" : "الخطوة التالية"}</th>
               <th>{i18n.c("source")}</th>
               <th>{i18n.c("created")}</th>
             </tr>
           </thead>
           <tbody>
-            {rows.slice(0, 3).map((row) => (
+            {listLoading ? (
+              <tr>
+                <td colSpan={6}>{en ? "Loading inquiries…" : "جارٍ تحميل الاستعلامات…"}</td>
+              </tr>
+            ) : rows.slice(0, 3).map((row) => (
               <tr key={row.id}>
                 <td>
                   <DashLtr>
@@ -2464,13 +2475,14 @@ export default function InquiriesPage() {
                   <DashLtr>{row.departDate?.slice(0, 10) || "—"}</DashLtr>
                 </td>
                 <td>{i18n.status(row.status)}</td>
+                <td>{inquiryNextLabel(row.status, en ? "en" : "ar")}</td>
                 <td>{i18n.source(row.source)}</td>
-                <td>{formatDate(row.createdAt)}</td>
+                <td>{formatDeskStamp(row.createdAt, en ? "en" : "ar")}</td>
               </tr>
             ))}
-            {rows.length === 0 ? (
+            {!listLoading && rows.length === 0 ? (
               <tr>
-                <td colSpan={5}>{en ? "No inquiries yet" : "لا توجد استعلامات بعد"}</td>
+                <td colSpan={6}>{en ? "No inquiries yet" : "لا توجد استعلامات بعد"}</td>
               </tr>
             ) : null}
           </tbody>

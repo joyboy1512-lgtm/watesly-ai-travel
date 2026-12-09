@@ -101,14 +101,14 @@ export default function DashboardPage() {
   const seatsPct = Math.min(100, Math.round((members / seatsLimit) * 100));
 
   return (
-    <AppShell title="لوحة التحكم" surface="dark">
+    <AppShell title="لوحة التحكم">
       <div className="dash">
         <section className="dash-hero">
           <div>
             <p className="dash-hello">مرحباً، {session?.user.name || "المستخدم"}</p>
-            <h3>مركز تشغيل مبيعات السفر</h3>
+            <h3>ما يحتاج متابعة اليوم</h3>
             <p className="hint">
-              راقب المحادثات والعروض والحجوزات من شاشة واحدة بألوان مشروعك.
+              ابدأ بالرد على العملاء، ثم العروض والحجوزات.
             </p>
           </div>
           <div className="dash-hero-actions">
@@ -122,6 +122,7 @@ export default function DashboardPage() {
         </section>
 
         {error ? <p className="error">{error}</p> : null}
+        {!summary && !error ? <p className="hint">جارٍ تحميل لوحة التحكم…</p> : null}
 
         {(summary?.openHandoffs || 0) > 0 ? (
           <div className="dash-banner">
@@ -129,47 +130,39 @@ export default function DashboardPage() {
           </div>
         ) : null}
 
-        <section className="dash-quick">
-          {QUICK_ACTIONS.map((item) => (
-            <Link key={item.href} href={item.href} className="dash-quick-card">
-              <span className="dash-mark">{item.mark}</span>
-              <strong>{item.title}</strong>
-              <p>{item.desc}</p>
-            </Link>
-          ))}
-        </section>
-
-        <section className="dash-stats">
-          <div className="dash-stat">
-            <span>محادثات مفتوحة</span>
-            <strong>{summary?.openConversations ?? "—"}</strong>
-            <small>معلقة: {summary?.pendingConversations ?? 0}</small>
-          </div>
-          <div className="dash-stat">
-            <span>رسائل اليوم</span>
-            <strong>
-              {(summary?.inboundToday ?? 0) + (summary?.outboundToday ?? 0)}
-            </strong>
-            <small>
-              وارد {summary?.inboundToday ?? 0} · صادر {summary?.outboundToday ?? 0}
-            </small>
-          </div>
-          <div className="dash-stat">
-            <span>عروض الأسعار</span>
-            <strong>{summary?.quotes ?? "—"}</strong>
-            <small>حجوزات: {summary?.bookings ?? 0}</small>
-          </div>
-          <div className="dash-stat">
+        <section className="dash-stats" aria-label="المتابعة">
+          <Link className="dash-stat" href="/dashboard/conversations">
             <span>بانتظار ردك</span>
             <strong>{summary?.waitingReply ?? "—"}</strong>
-            <small>تحويلات: {summary?.openHandoffs ?? 0}</small>
-          </div>
+            <small>افتح المحادثات</small>
+          </Link>
+          <Link className="dash-stat" href="/dashboard/quotes">
+            <span>عروض الأسعار</span>
+            <strong>{summary?.quotes ?? "—"}</strong>
+            <small>راجع العروض</small>
+          </Link>
+          <Link className="dash-stat" href="/dashboard/bookings">
+            <span>الحجوزات</span>
+            <strong>{summary?.bookings ?? "—"}</strong>
+            <small>افتح سجل الحجوزات</small>
+          </Link>
+          <Link className="dash-stat" href="/dashboard/inquiries">
+            <span>الاستعلامات</span>
+            <strong>{summary?.inquiries ?? "—"}</strong>
+            <small>ابدأ استعلاماً</small>
+          </Link>
+        </section>
+
+        <section className="dash-stats" aria-label="المبيعات">
           <div className="dash-stat">
             <span>مبيعات تقديرية</span>
             <strong>{formatMoneyMinor(summary?.estimatedSalesMinor)}</strong>
-            <small>
-              مؤكدة: {formatMoneyMinor(summary?.confirmedSalesMinor)}
-            </small>
+            <small>من العروض الحالية</small>
+          </div>
+          <div className="dash-stat">
+            <span>مبيعات مؤكدة</span>
+            <strong>{formatMoneyMinor(summary?.confirmedSalesMinor)}</strong>
+            <small>حجوزات مثبتة</small>
           </div>
           {summary?.estimatedProfitMinor != null ? (
             <div className="dash-stat">
@@ -181,7 +174,7 @@ export default function DashboardPage() {
             <div className="dash-stat">
               <span>العملاء</span>
               <strong>{summary?.contacts ?? "—"}</strong>
-              <small>استعلامات: {summary?.inquiries ?? 0}</small>
+              <small>جهات الاتصال المحفوظة</small>
             </div>
           )}
         </section>
@@ -287,6 +280,14 @@ export default function DashboardPage() {
                 <span>جهات الاتصال</span>
                 <strong>{summary?.contacts ?? 0}</strong>
               </div>
+              <div>
+                <span>وارد اليوم</span>
+                <strong>{summary?.inboundToday ?? 0}</strong>
+              </div>
+              <div>
+                <span>صادر اليوم</span>
+                <strong>{summary?.outboundToday ?? 0}</strong>
+              </div>
             </div>
           </div>
 
@@ -324,6 +325,16 @@ export default function DashboardPage() {
               </div>
             </div>
           </div>
+        </section>
+
+        <section className="dash-quick" aria-label="اختصارات">
+          {QUICK_ACTIONS.map((item) => (
+            <Link key={item.href} href={item.href} className="dash-quick-card">
+              <span className="dash-mark">{item.mark}</span>
+              <strong>{item.title}</strong>
+              <p>{item.desc}</p>
+            </Link>
+          ))}
         </section>
       </div>
     </AppShell>

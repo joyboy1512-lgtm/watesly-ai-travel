@@ -87,6 +87,16 @@ export function primaryQuoteAction(
   return "send";
 }
 
+function arabicCount(
+  count: number,
+  forms: { one: string; two: string; few: string; many: string },
+) {
+  if (count === 1) return forms.one;
+  if (count === 2) return forms.two;
+  if (count >= 3 && count <= 10) return `${count} ${forms.few}`;
+  return `${count} ${forms.many}`;
+}
+
 export function remainingLabel(ms: number, lang: "ar" | "en" = "ar") {
   if (ms <= 0) return lang === "en" ? "Deadline passed" : "انتهت المهلة";
   const minutes = Math.max(1, Math.ceil(ms / 60_000));
@@ -99,9 +109,15 @@ export function remainingLabel(ms: number, lang: "ar" | "en" = "ar") {
     return `${mins}m left`;
   }
   const parts: string[] = [];
-  if (days) parts.push(days === 1 ? "يوم" : `${days} أيام`);
-  if (hours) parts.push(hours === 1 ? "ساعة" : `${hours} ساعات`);
-  if (!days && mins) parts.push(mins === 1 ? "دقيقة" : `${mins} دقائق`);
+  if (days) {
+    parts.push(arabicCount(days, { one: "يوم", two: "يومان", few: "أيام", many: "يوم" }));
+  }
+  if (hours) {
+    parts.push(arabicCount(hours, { one: "ساعة", two: "ساعتان", few: "ساعات", many: "ساعة" }));
+  }
+  if (!days && mins) {
+    parts.push(arabicCount(mins, { one: "دقيقة", two: "دقيقتان", few: "دقائق", many: "دقيقة" }));
+  }
   return `يتبقى ${parts.join(" و ")}`;
 }
 

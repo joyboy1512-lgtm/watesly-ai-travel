@@ -5,8 +5,18 @@ import "./quotes-page.css";
 import { AppShell } from "@/components/AppShell";
 import { DashLtr, useDashI18n } from "@/lib/dashboard-i18n";
 import { apiFetch, getSession } from "@/lib/api";
-import { formatAmountMinor, formatDate } from "@/lib/format";
+import { formatMoneyMinor } from "@/lib/format";
 import type { CmsState } from "@watesly-travel/shared";
+import {
+  customerDetail,
+  customerLabel,
+  primaryQuoteAction,
+  quoteCurrency,
+  quoteExpiryDeadline,
+  quoteServices,
+  remainingLabel,
+  routeLabel,
+} from "./quotes-desk";
 
 type QuoteItem = {
   description: string;
@@ -76,6 +86,20 @@ function persistCols(cols: ColKey[]) {
   );
 }
 
+function quoteCreatedLabel(value?: string) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleString("ar-KW-u-nu-latn", {
+    timeZone: "Asia/Kuwait",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 function readStoredCols(): ColKey[] {
   if (typeof window === "undefined") return DEFAULT_COLS;
   try {
@@ -92,27 +116,11 @@ function readStoredCols(): ColKey[] {
   }
 }
 
-function quoteServices(quote: Quote) {
-  const types = Array.from(
-    new Set((quote.items || []).map((item) => item.serviceType).filter(Boolean)),
-  );
-  return types.length ? types : ["flight"];
-}
-
-function customerLabel(quote: Quote) {
-  const c = quote.contact;
-  return c?.name || c?.waId || c?.email || "بدون بيانات";
-}
-
-function customerDetail(quote: Quote) {
-  const c = quote.contact;
-  return [c?.name, c?.waId, c?.email].filter(Boolean).join(" · ") || "—";
-}
-
 export default function QuotesPage() {
   const i18n = useDashI18n();
   const en = i18n.lang === "en";
   const [rows, setRows] = useState<Quote[]>([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [ok, setOk] = useState("");
   const [serviceFilter, setServiceFilter] = useState("all");
@@ -128,6 +136,7 @@ export default function QuotesPage() {
     "transfer",
     "activity",
   ]);
+  const [now, setNow] = useState(() => Date.now());
   const canViewCost =
     getSession()?.permissions?.includes("pricing.view_cost") ?? false;
   const canBulk =
@@ -135,13 +144,17 @@ export default function QuotesPage() {
 
   async function load() {
     setError("");
-    const params = new URLSearchParams();
-    if (statusFilter === "archived") params.set("status", "archived");
-    const qs = params.toString();
-    const data = await apiFetch<Quote[]>(`/quotes${qs ? `?${qs}` : ""}`);
-    const next = Array.isArray(data) ? data : [];
-    setRows(next);
-    setSelected((prev) => prev.filter((id) => next.some((row) => row.id === id)));
+    try {
+      const params = new URLSearchParams();
+      if (statusFilter === "archived") params.set("status", "archived");
+      const qs = params.toString();
+      const data = await apiFetch<Quote[]>(`/quotes${qs ? `?${qs}` : ""}`);
+      const next = Array.isArray(data) ? data : [];
+      setRows(next);
+      setSelected((prev) => prev.filter((id) => next.some((row) => row.id === id)));
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -161,6 +174,11 @@ export default function QuotesPage() {
     load().catch((err: Error) => setError(err.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusFilter]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     function onDoc(e: MouseEvent) {
@@ -348,6 +366,8 @@ export default function QuotesPage() {
   ];
 
   const allOn = visible.length > 0 && visible.every((row) => selected.includes(row.id));
+  const showTrip = show("customer") || show("service") || show("route");
+  const showMoney = show("currency") || show("sell") || show("cost") || show("profit");
 
   return (
     <AppShell title="عروض الأسعار">
@@ -469,20 +489,23 @@ export default function QuotesPage() {
         </section>
 
         <div className="quotes-panel">
-          {visible.length === 0 ? (
+          {loading ? (
+            <p className="quotes-empty" role="status">
+              {en ? "Loading quotes…" : "جارٍ تحميل العروض…"}
+            </p>
+          ) : visible.length === 0 ? (
             <p className="quotes-empty">
               {rows.length
-                ? "لا توجد عروض مطابقة للفلتر المحدد."
-                : "لا توجد عروض أسعار بعد."}
+                ? en
+                  ? "No quotes match this filter."
+                  : "لا توجد عروض مطابقة للفلتر المحدد."
+                : en
+                  ? "No quotes yet."
+                  : "لا توجد عروض أسعار بعد."}
             </p>
           ) : (
             <div className="quotes-table-scroll">
-              <table
-                className="quotes-table"
-                style={{
-                  minWidth: `${Math.max(880, 180 + pickerKeys().filter(show).length * 110)}px`,
-                }}
-              >
+              <table className="quotes-table">
                 <thead>
                   <tr>
                     <th className="quotes-check">
@@ -493,14 +516,9 @@ export default function QuotesPage() {
                         aria-label={en ? "Select all" : "تحديد الكل"}
                       />
                     </th>
-                    {show("customer") ? <th>{colLabel.customer}</th> : null}
-                    {show("service") ? <th>{colLabel.service}</th> : null}
-                    {show("route") ? <th>{colLabel.route}</th> : null}
+                    {showTrip ? <th>{en ? "Customer and route" : "العميل والمسار"}</th> : null}
                     {show("description") ? <th>{colLabel.description}</th> : null}
-                    {show("currency") ? <th>{colLabel.currency}</th> : null}
-                    {show("sell") ? <th>{colLabel.sell}</th> : null}
-                    {show("cost") ? <th>{colLabel.cost}</th> : null}
-                    {show("profit") ? <th>{colLabel.profit}</th> : null}
+                    {showMoney ? <th>{en ? "Price" : "السعر"}</th> : null}
                     {show("status") ? <th>{colLabel.status}</th> : null}
                     {show("created") ? <th>{colLabel.created}</th> : null}
                     <th>{i18n.c("actions")}</th>
@@ -509,13 +527,25 @@ export default function QuotesPage() {
                 <tbody>
                   {visible.map((row) => {
                     const services = quoteServices(row);
-                    const currency = row.currency || "KWD";
+                    const currency = quoteCurrency(row);
+                    const primary = primaryQuoteAction(row, now);
+                    const deadline = quoteExpiryDeadline(row);
+                    const remain = deadline
+                      ? remainingLabel(deadline.getTime() - now, en ? "en" : "ar")
+                      : "";
+                    const money = (label: string, amount?: number | null, kind?: string) =>
+                      show(kind as "sell") || kind === undefined ? (
+                        <div className={`quotes-money-line ${kind || ""}`}>
+                          <span>{label}</span>
+                          <b dir="ltr">{amount != null ? formatMoneyMinor(amount, currency) : "—"}</b>
+                        </div>
+                      ) : null;
                     return (
                       <tr
                         key={row.id}
                         className={selected.includes(row.id) ? "is-selected" : undefined}
                       >
-                        <td className="quotes-check">
+                        <td className="quotes-check" data-label={en ? "Select" : "تحديد"}>
                           <input
                             type="checkbox"
                             checked={selected.includes(row.id)}
@@ -523,63 +553,68 @@ export default function QuotesPage() {
                             aria-label={en ? "Select quote" : "تحديد العرض"}
                           />
                         </td>
-                        {show("customer") ? (
-                          <td className="customer">
-                            <strong>{customerLabel(row)}</strong>
-                            <small className="dash-ltr" dir="ltr">{customerDetail(row)}</small>
-                          </td>
-                        ) : null}
-                        {show("service") ? (
-                          <td>
-                            <div className="quotes-services">
-                              {services.map((s) => (
-                                <span key={s}>{i18n.service(s)}</span>
-                              ))}
-                            </div>
-                          </td>
-                        ) : null}
-                        {show("route") ? (
-                          <td className="route">
-                            <DashLtr>
-                              {row.inquiry?.origin || "؟"} → {row.inquiry?.destination || "؟"}
-                            </DashLtr>
+                        {showTrip ? (
+                          <td className="quotes-trip" data-label={en ? "Customer and route" : "العميل والمسار"}>
+                            {show("customer") ? (
+                              <div className="quotes-trip-customer">
+                                <strong>{customerLabel(row)}</strong>
+                                <small className="dash-ltr" dir="ltr">{customerDetail(row)}</small>
+                              </div>
+                            ) : null}
+                            {show("service") ? (
+                              <div className="quotes-services">
+                                {services.map((service) => (
+                                  <span key={service}>{i18n.service(service)}</span>
+                                ))}
+                              </div>
+                            ) : null}
+                            {show("route") ? (
+                              <div className="route">
+                                <DashLtr>{routeLabel(row)}</DashLtr>
+                              </div>
+                            ) : null}
                           </td>
                         ) : null}
                         {show("description") ? (
-                          <td className="desc">{row.items?.[0]?.description || "—"}</td>
-                        ) : null}
-                        {show("currency") ? (
-                          <td className="quotes-ccy">{currency}</td>
-                        ) : null}
-                        {show("sell") ? (
-                          <td className="quotes-num">{formatAmountMinor(row.totalSellAmount, currency)}</td>
-                        ) : null}
-                        {show("cost") ? (
-                          <td className="quotes-num">
-                            {row.totalCostAmount != null
-                              ? formatAmountMinor(row.totalCostAmount, currency)
-                              : "—"}
+                          <td className="desc" data-label={colLabel.description}>
+                            {row.items?.[0]?.description || "—"}
                           </td>
                         ) : null}
-                        {show("profit") ? (
-                          <td className="quotes-num">
-                            {row.totalProfitAmount != null
-                              ? formatAmountMinor(row.totalProfitAmount, currency)
-                              : "—"}
+                        {showMoney ? (
+                          <td className="quotes-money" data-label={en ? "Price" : "السعر"}>
+                            {show("currency") && !show("sell") && !show("cost") && !show("profit") ? (
+                              <div className="quotes-ccy">{currency}</div>
+                            ) : null}
+                            {show("sell") ? money(colLabel.sell, row.totalSellAmount, "sell") : null}
+                            {show("cost") ? money(colLabel.cost, row.totalCostAmount, "cost") : null}
+                            {show("profit")
+                              ? money(colLabel.profit, row.totalProfitAmount, "profit")
+                              : null}
                           </td>
                         ) : null}
                         {show("status") ? (
-                          <td>
+                          <td data-label={colLabel.status}>
                             <span className={`quotes-status${isExpired(row) ? " expired" : ""}`}>
-                              {isExpired(row)
-                                ? i18n.status("expired")
-                                : i18n.status(row.status)}
+                              {isExpired(row) ? i18n.status("expired") : i18n.status(row.status)}
                             </span>
+                            {remain ? <small className="quotes-remain">{remain}</small> : null}
                           </td>
                         ) : null}
-                        {show("created") ? <td>{formatDate(row.createdAt)}</td> : null}
-                        <td>
+                        {show("created") ? (
+                          <td data-label={colLabel.created}>{quoteCreatedLabel(row.createdAt)}</td>
+                        ) : null}
+                        <td data-label={i18n.c("actions")}>
                           <div className="quotes-actions">
+                            {primary === "send" ? (
+                              <button type="button" className="btn quotes-primary" onClick={() => void send(row.id)}>
+                                {i18n.c("send")}
+                              </button>
+                            ) : null}
+                            {primary === "book" ? (
+                              <button type="button" className="btn quotes-primary" onClick={() => void book(row.id)}>
+                                {i18n.c("book")}
+                              </button>
+                            ) : null}
                             <button
                               type="button"
                               className="btn secondary"
@@ -587,24 +622,26 @@ export default function QuotesPage() {
                             >
                               {i18n.c("saveCustomer")}
                             </button>
-                            <button
-                              type="button"
-                              className="btn secondary"
-                              onClick={() => send(row.id)}
-                            >
-                              {i18n.c("send")}
-                            </button>
-                            <button type="button" className="btn" onClick={() => book(row.id)}>
-                              {i18n.c("book")}
-                            </button>
-                            <button
-                              type="button"
-                              className="btn danger"
-                              onClick={() => remove(row.id)}
-                              title={i18n.c("delete")}
-                            >
-                              {i18n.c("delete")}
-                            </button>
+                            {primary !== "send" ? (
+                              <button type="button" className="btn secondary" onClick={() => void send(row.id)}>
+                                {i18n.c("send")}
+                              </button>
+                            ) : null}
+                            {primary !== "book" ? (
+                              <button type="button" className="btn secondary" onClick={() => void book(row.id)}>
+                                {i18n.c("book")}
+                              </button>
+                            ) : null}
+                            <details className="quotes-more">
+                              <summary>{en ? "More" : "المزيد"}</summary>
+                              <button
+                                type="button"
+                                className="btn danger"
+                                onClick={() => void remove(row.id)}
+                              >
+                                {i18n.c("delete")}
+                              </button>
+                            </details>
                           </div>
                         </td>
                       </tr>

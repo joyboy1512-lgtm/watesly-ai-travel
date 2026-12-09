@@ -196,7 +196,7 @@
 
 .quotes-table {
   width: 100%;
-  min-width: 1180px;
+  min-width: 0;
   border-collapse: collapse;
   font-size: 0.78rem;
 }
@@ -250,7 +250,116 @@
 
 .quotes-table th:last-child,
 .quotes-table td:last-child {
-  min-width: 16rem;
+  min-width: 0;
+  white-space: normal;
+}
+
+.quotes-trip,
+.quotes-money {
+  white-space: normal;
+  min-width: 12rem;
+}
+
+.quotes-trip {
+  display: grid;
+  gap: 0.28rem;
+  padding: 0.55rem 0.7rem;
+  border-inline-start: 4px solid #0f3340;
+}
+
+.quotes-trip-customer strong {
+  display: block;
+  color: #0f3340;
+  font-size: 0.86rem;
+}
+
+.quotes-trip-customer small {
+  display: block;
+  color: #5f7470;
+  font-size: 0.72rem;
+}
+
+.quotes-money {
+  display: grid;
+  gap: 0.22rem;
+  border-inline-start: 4px solid #d8a35e;
+  background: #fffaf2;
+}
+
+.quotes-money-line {
+  display: flex;
+  justify-content: flex-start;
+  gap: 0.55rem;
+  align-items: baseline;
+  width: max-content;
+  max-width: 100%;
+}
+
+.quotes-money-line span {
+  color: #5f7470;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.quotes-money-line b {
+  color: #111;
+  font-size: 0.8rem;
+}
+
+.quotes-money-line.sell b {
+  color: #0f3340;
+  font-size: 0.92rem;
+}
+
+.quotes-money-line.profit b {
+  color: #0f6b4c;
+}
+
+.quotes-remain {
+  display: block;
+  margin-top: 0.2rem;
+  color: #8a5a12;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.quotes-actions .btn.quotes-primary {
+  background: #0f3340;
+  border: 1px solid #0f3340;
+  color: #f6ead4;
+  font-weight: 800;
+}
+
+.quotes-actions .btn.quotes-primary:hover {
+  background: #184a52;
+}
+
+.quotes-more {
+  display: inline-grid;
+}
+
+.quotes-more summary {
+  cursor: pointer;
+  list-style: none;
+  border: 1px solid #d5e0dc;
+  border-radius: 8px;
+  padding: 0.28rem 0.55rem;
+  color: #5f7470;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: #fff;
+}
+
+.quotes-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.quotes-more[open] summary {
+  margin-bottom: 0.3rem;
+}
+
+.quotes-more .btn.danger {
+  width: 100%;
 }
 
 .quotes-table .route {
@@ -306,8 +415,9 @@
 
 .quotes-actions {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 0.25rem;
+  max-width: 13.5rem;
 }
 
 .quotes-actions .btn {
@@ -333,8 +443,64 @@
   color: #5f7470;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 760px) {
   .quotes-filter-stack {
     grid-template-columns: 1fr;
+  }
+
+  .quotes-table,
+  .quotes-table tbody,
+  .quotes-table tr,
+  .quotes-table td {
+    display: block;
+    width: 100%;
+    min-width: 0 !important;
+  }
+
+  .quotes-table {
+    min-width: 0 !important;
+  }
+
+  .quotes-table thead {
+    display: none;
+  }
+
+  .quotes-table tr {
+    padding: 0.45rem 0.45rem 0.7rem;
+    border-bottom: 0.7rem solid #e7f0ed;
+  }
+
+  .quotes-table td {
+    border: 0;
+    background: transparent !important;
+    padding: 0.35rem 0.2rem;
+  }
+
+  .quotes-table td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.15rem;
+    color: #5f7470;
+    font-size: 0.68rem;
+    font-weight: 800;
+  }
+
+  .quotes-table .quotes-check {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .quotes-table .quotes-check::before {
+    margin: 0;
+  }
+
+  .quotes-actions {
+    flex-wrap: wrap;
+  }
+
+  .quotes-actions .btn,
+  .quotes-more summary {
+    min-height: 2.4rem;
   }
 }

@@ -109,7 +109,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem 0.7rem;
-  align-items: end;
+  align-items: flex-end;
 }
 
 .staff-flight-filters label {
@@ -487,62 +487,65 @@
 }
 
 .staff-ticket-board.has-pick {
-  padding-bottom: 6.2rem;
+  padding-bottom: 7.4rem;
 }
 
 .staff-ticket-cols {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 10px minmax(0, 1fr) 8.2rem;
+  grid-template-columns: minmax(0, 1fr) 8px minmax(0, 1fr) minmax(11.6rem, 13rem);
   align-items: stretch;
 }
 
 .staff-ticket-cols.is-oneway {
-  grid-template-columns: minmax(0, 1fr) 8.2rem;
+  grid-template-columns: minmax(0, 1fr) minmax(11.6rem, 13rem);
 }
 
 .staff-ticket-head {
-  background: #12382f;
-  border: 0;
-  border-radius: 16px;
+  background: #f4f7f6;
+  border: 1px solid #d7e0e4;
+  border-radius: 12px;
   overflow: hidden;
-  margin-bottom: 0.35rem;
-  box-shadow: 0 10px 22px rgba(10, 40, 34, 0.16);
+  margin-bottom: 0.4rem;
+  box-shadow: none;
 }
 
 .staff-ticket-leg {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) 4.85rem minmax(0, 0.9fr) 4.85rem 1.05rem;
+  grid-template-columns: minmax(6.4rem, 8.8rem) minmax(3.4rem, 3.8rem) minmax(4rem, 5.2rem) minmax(3.4rem, 3.8rem) 1.1rem;
+  justify-content: flex-start;
   align-items: center;
-  gap: 0.12rem 0.22rem;
+  column-gap: 0.32rem;
+  row-gap: 0.1rem;
   min-width: 0;
-  padding: 0.4rem 0.28rem 0.45rem;
+  padding: 0.42rem 0.5rem 0.38rem;
 }
 
 .staff-ticket-leg-head {
-  align-items: end;
+  align-items: flex-end;
   padding-bottom: 0.35rem;
 }
 
 .staff-ticket-col,
 .staff-ticket-price-head {
-  font-size: 0.74rem;
-  font-weight: 800;
-  color: #e7f6ef;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #5e6f76;
 }
 
 .staff-ticket-head .staff-ticket-col {
   text-align: center;
-  border-radius: 8px;
-  padding: 0.22rem 0.08rem;
-  background: rgba(255, 255, 255, 0.12);
-  font-size: 0.64rem;
+  border-radius: 0;
+  padding: 0 0 0.2rem;
+  background: transparent;
+  font-size: 0.68rem;
   line-height: 1.15;
   white-space: nowrap;
 }
 
 .staff-ticket-col-lead {
-  background: #d7f3e4 !important;
-  color: #0e3d36 !important;
+  background: none !important;
+  color: #1c3a44 !important;
+  font-weight: 800;
 }
 
 .staff-ticket-price-head {
@@ -553,14 +556,14 @@
 .staff-ticket-route {
   grid-column: 1 / -1;
   display: flex;
-  justify-content: space-between;
-  gap: 0.6rem;
+  justify-content: flex-start;
+  gap: 0.7rem;
   align-items: center;
   background: transparent;
   border: 0;
-  border-radius: 12px;
-  padding: 0.35rem 0.2rem 0.15rem;
-  margin: 0.15rem 0.1rem 0;
+  border-radius: 0;
+  padding: 0.28rem 0.15rem 0.05rem;
+  margin: 0;
 }
 
 .staff-ticket-route-cities,
@@ -572,42 +575,45 @@
 
 .staff-ticket-route-cities strong {
   display: block;
-  font-size: 1.35rem;
-  color: #fff;
-  letter-spacing: 0.02em;
+  font-size: 1.05rem;
+  color: #14323c;
+  letter-spacing: 0;
+  line-height: 1.1;
 }
 
 .staff-ticket-route-cities small,
 .staff-ticket-route-when span {
   display: block;
-  color: #d5efe4;
-  font-size: 0.82rem;
+  color: #5e6f76;
+  font-size: 0.74rem;
   font-weight: 700;
 }
 
 .staff-ticket-route-when em {
   font-style: normal;
   font-weight: 800;
-  background: #fff;
-  color: #0f4f3e;
+  background: transparent;
+  color: #0f6b4c;
+  border: 1px solid #b7d4c6;
   border-radius: 999px;
-  padding: 0.18rem 0.55rem;
+  padding: 0.05rem 0.42rem;
+  font-size: 0.72rem;
 }
 
 .staff-ticket-arrow {
   font-weight: 800;
-  color: #fff;
-  font-size: 1.15rem;
+  color: #14323c;
+  font-size: 1rem;
 }
 
 .staff-ticket-head .staff-ticket-price-head {
-  color: #fff;
-  align-self: end;
-  padding-bottom: 0.55rem;
+  color: #1c3a44;
+  align-self: flex-end;
+  padding-bottom: 0.35rem;
 }
 
 .staff-ticket-head .staff-ticket-rule {
-  background: rgba(255, 255, 255, 0.28);
+  background: #d5e0e6;
 }
 
 .staff-ticket {
@@ -627,8 +633,9 @@
 .staff-ticket-air {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.32rem;
   min-width: 0;
+  max-width: 8.8rem;
 }
 
 .staff-ticket-air img,
@@ -664,6 +671,7 @@
 .staff-ticket-air strong {
   white-space: normal;
   overflow: visible;
+  line-height: 1.2;
 }
 
 .staff-ticket-air span,
@@ -759,9 +767,9 @@
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.4rem;
   text-align: center;
-  padding: 0.75rem 0.8rem;
+  padding: 0.7rem 0.85rem;
 }
 
 .staff-ticket-stub::before,
@@ -785,13 +793,18 @@
 }
 
 .staff-ticket-stub > span {
-  font-size: 0.75rem;
+  display: block;
+  max-width: 11.2rem;
+  font-size: 0.78rem;
   font-weight: 700;
+  line-height: 1.35;
   color: #3e5c56;
 }
 
 .staff-ticket-stub strong {
-  font-size: 1.2rem;
+  font-size: 1.28rem;
+  line-height: 1.15;
+  white-space: nowrap;
 }
 
 .staff-ticket-stub button,
@@ -872,20 +885,35 @@
   bottom: 0;
   inset-inline-start: 260px;
   inset-inline-end: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto auto;
-  align-items: center;
-  gap: 0.85rem;
+  display: flex;
+  justify-content: flex-start;
   background: #0e3d36;
   color: #f4faf7;
-  padding: 0.75rem 1rem 0.85rem;
-  box-shadow: 0 -10px 24px rgba(8, 24, 22, 0.2);
+  padding: 0.45rem 0.75rem;
+  box-shadow: 0 -8px 18px rgba(8, 24, 22, 0.16);
+}
+
+.staff-ticket-bar-group {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.55rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.staff-ticket-bar-split {
+  width: 1px;
+  align-self: stretch;
+  background: rgba(255, 255, 255, 0.22);
+  margin-inline: 0.1rem;
 }
 
 .staff-ticket-bar-leg {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.4rem;
+  flex: 0 0 auto;
   min-width: 0;
 }
 
@@ -899,44 +927,77 @@
   flex: none;
 }
 
-.staff-ticket-bar-leg strong,
-.staff-ticket-bar-total strong {
-  display: block;
-  font-size: 0.92rem;
+.staff-ticket-bar-air {
+  min-width: 0;
+  max-width: 7.4rem;
 }
 
+.staff-ticket-bar-air strong,
+.staff-ticket-bar-total strong,
+.staff-ticket-bar-clock strong {
+  display: block;
+}
+
+.staff-ticket-bar-air strong {
+  font-size: 0.84rem;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.staff-ticket-bar-air span,
+.staff-ticket-bar-leg.is-empty span,
 .staff-ticket-bar-total span,
-.staff-ticket-bar-leg.is-empty span {
+.staff-ticket-bar-clock small,
+.staff-ticket-bar-mid small {
   display: block;
-  font-size: 0.78rem;
   color: #d5e7df;
+  font-size: 0.68rem;
+  line-height: 1.2;
 }
 
-.staff-ticket-bar-leg .staff-ticket-bar-path {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.28rem;
-  margin-top: 0.12rem;
-  font-size: 0.82rem;
-  color: #f4faf7;
-  font-weight: 700;
+.staff-ticket-bar-clock {
+  text-align: center;
+  min-width: 3.3rem;
+}
+
+.staff-ticket-bar-clock strong {
+  font-size: 1.28rem;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.staff-ticket-bar-clock.is-arrive strong {
+  font-size: 1.48rem;
+}
+
+.staff-ticket-bar-mid {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0;
+  min-width: 3.6rem;
+  color: #d7f3e4;
 }
 
 .staff-ticket-bar-leg .staff-ticket-arrow {
-  display: inline-block;
+  display: block;
   color: #d7f3e4;
+  font-size: 1.05rem;
+  line-height: 1;
 }
 
 .staff-ticket-bar-link {
   width: auto;
-  margin-top: 0.15rem;
+  margin-top: 0.05rem;
   padding: 0;
   border: 0;
   background: transparent;
   color: #d7f3e4;
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 0.68rem;
   font-weight: 800;
   text-decoration: underline;
   cursor: pointer;
@@ -944,18 +1005,28 @@
 
 .staff-ticket-bar-total {
   text-align: center;
+  flex: 0 0 auto;
+  padding-inline: 0.15rem;
 }
 
 .staff-ticket-bar-total strong {
-  font-size: 1.2rem;
+  font-size: 1.15rem;
+  white-space: nowrap;
 }
 
 .staff-ticket-bar-book {
   width: auto !important;
-  min-width: 7.2rem;
+  min-width: 6.4rem;
+  min-height: 2.4rem;
+  border: 0;
+  border-radius: 10px;
   background: #d7f3e4 !important;
   color: #12352f !important;
-  padding: 0 0.9rem;
+  padding: 0 0.85rem;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  flex: 0 0 auto;
 }
 
 .staff-ticket-bar > button:disabled {
@@ -965,9 +1036,16 @@
 
 .staff-ticket-clear {
   width: auto !important;
+  min-height: 2.4rem;
+  border-radius: 10px;
   background: transparent !important;
   color: #f4faf7 !important;
   border: 1px solid rgba(255, 255, 255, 0.35) !important;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0 0.7rem;
+  flex: 0 0 auto;
 }
 
 .staff-ticket-warn {
@@ -990,7 +1068,8 @@
   }
 
   .staff-ticket-leg {
-    grid-template-columns: minmax(0, 1.45fr) 3.4rem minmax(4.4rem, 0.85fr) 3.4rem 1.25rem;
+    grid-template-columns: minmax(0, 8.4rem) 3.3rem minmax(3.6rem, 4.6rem) 3.3rem 1.05rem;
+    column-gap: 0.28rem;
   }
 
   .staff-ticket-air strong {
@@ -1020,9 +1099,13 @@
 
   .staff-ticket-bar {
     inset-inline-start: 0;
-    grid-template-columns: 1fr;
-    max-height: 46vh;
+    max-height: 42vh;
     overflow: auto;
+  }
+
+  .staff-ticket-bar-group {
+    flex-wrap: wrap;
+    gap: 0.4rem 0.55rem;
   }
 
   .staff-ticket-itin-row {

@@ -325,19 +325,27 @@ function BarLeg({
     );
   }
   const logo = airlineLogo(leg.airlineCode, 64);
+  const stops = leg.stops <= 0 ? (en ? "Direct" : "مباشر") : en ? `${leg.stops} stop${leg.stops === 1 ? "" : "s"}` : leg.stops === 1 ? "توقف واحد" : `${leg.stops} توقفات`;
   return (
     <div className="staff-ticket-bar-leg">
       {logo ? <img src={logo} alt="" /> : <span className="staff-ticket-mark">{leg.airlineCode || "—"}</span>}
-      <div>
-        <strong>{leg.airlineName} · {title}</strong>
-        <span className="staff-ticket-bar-path">
-          <bdi>{formatClock(leg.departAt)}</bdi>
-          <bdi>{leg.from}</bdi>
-          <span className="staff-ticket-arrow" aria-hidden>→</span>
-          <bdi>{formatClock(leg.arriveAt)}</bdi>
-          <bdi>{leg.to}</bdi>
-        </span>
+      <div className="staff-ticket-bar-air">
+        <strong>{leg.airlineName}</strong>
+        <span>{title}{leg.flightNumbers ? ` · ${leg.flightNumbers}` : ""}</span>
         <button type="button" className="staff-ticket-bar-link" onClick={onDetails}>{detail}</button>
+      </div>
+      <div className="staff-ticket-bar-clock">
+        <strong><bdi>{formatClock(leg.departAt)}</bdi></strong>
+        <small>{cityOf(leg.from, lang) || leg.from}</small>
+      </div>
+      <div className="staff-ticket-bar-mid">
+        <small><bdi>{formatStaffMinutes(leg.durationMinutes, lang) || (en ? "Not available" : "غير متوفر")}</bdi></small>
+        <span className="staff-ticket-arrow" aria-hidden>→</span>
+        <small>{stops}</small>
+      </div>
+      <div className="staff-ticket-bar-clock is-arrive">
+        <strong><bdi>{formatClock(leg.arriveAt)}</bdi></strong>
+        <small>{cityOf(leg.to, lang) || leg.to}</small>
       </div>
     </div>
   );
@@ -555,30 +563,34 @@ export function StaffFlightTickets({
 
       {showBar ? (
         <div className="staff-ticket-bar" role="region" aria-label={en ? "Selected flights" : "الرحلات المختارة"}>
-          <BarLeg
-            kind="out"
-            leg={outboundLeg}
-            lang={lang}
-            onDetails={() => openLeg("out", outboundOffer)}
-          />
-          {round ? (
+          <div className="staff-ticket-bar-group">
             <BarLeg
-              kind="return"
-              leg={returnLeg}
+              kind="out"
+              leg={outboundLeg}
               lang={lang}
-              onDetails={() => openLeg("return", returnOffer)}
+              onDetails={() => openLeg("out", outboundOffer)}
             />
-          ) : null}
-          <div className="staff-ticket-bar-total">
-            <span>{en ? "Trip total" : "إجمالي الرحلة"}</span>
-            <strong>{shownMoney}</strong>
+            {round ? <span className="staff-ticket-bar-split" aria-hidden /> : null}
+            {round ? (
+              <BarLeg
+                kind="return"
+                leg={returnLeg}
+                lang={lang}
+                onDetails={() => openLeg("return", returnOffer)}
+              />
+            ) : null}
+            <span className="staff-ticket-bar-split" aria-hidden />
+            <div className="staff-ticket-bar-total">
+              <span>{en ? "Trip total" : "إجمالي الرحلة"}</span>
+              <strong>{shownMoney}</strong>
+            </div>
+            <button type="button" className="staff-ticket-bar-book" disabled={!ready || !trip} onClick={() => trip && bookTrip(trip)}>
+              {en ? "Book now" : "احجز الآن"}
+            </button>
+            <button type="button" className="staff-ticket-clear" onClick={() => { setOutKey(null); setRetKey(null); setNote(""); }}>
+              {en ? "Clear" : "مسح"}
+            </button>
           </div>
-          <button type="button" className="staff-ticket-bar-book" disabled={!ready || !trip} onClick={() => trip && bookTrip(trip)}>
-            {en ? "Book now" : "احجز الآن"}
-          </button>
-          <button type="button" className="staff-ticket-clear" onClick={() => { setOutKey(null); setRetKey(null); setNote(""); }}>
-            {en ? "Clear" : "مسح"}
-          </button>
         </div>
       ) : null}
       {note ? <p className="staff-ticket-warn">{note}</p> : null}

@@ -1,6 +1,6 @@
 /* Calm visual layer for the staff dashboard.
    Scoped to .app-shell so the public site is unchanged.
-   Color, surface, and type only: no layout, grid, or behavior rules. */
+   Color and surface, plus the inquiries search-results arrangement. */
 
 .app-shell {
   --calm-paper: #c9d8e8;
@@ -402,4 +402,199 @@
   background: var(--calm-sand);
   color: var(--calm-gold);
   border-color: rgba(141, 104, 64, 0.22);
+}
+
+/* Inquiries: sort choices in one row, and a larger flight result card.
+   The public shop keeps its own flight layout. */
+.app-shell .dash-shop-results .shop-flight-results.kayak {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+
+.app-shell .dash-shop-results .shop-flight-sort-tabs {
+  display: block;
+  margin: 0 0 0.9rem;
+}
+
+.app-shell .dash-shop-results .shop-flight-sort-tabs-main {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.app-shell .dash-shop-results .shop-flight-sort-tab {
+  min-height: 6.4rem;
+  padding: 0.85rem 1rem 0.75rem;
+  align-content: center;
+}
+
+.app-shell .dash-shop-results .shop-flight-sort-tab:not(.on) {
+  background: #fff;
+  border-color: var(--calm-line);
+  box-shadow: 0 8px 22px rgba(15, 51, 64, 0.1);
+}
+
+.app-shell .dash-shop-results .shop-flight-sort-tab-price {
+  font-size: 1.35rem;
+}
+
+.app-shell .dash-shop-results .shop-flight-sort-tab-why {
+  max-width: none;
+}
+
+.app-shell .dash-shop-results .shop-flight-results-count {
+  margin: 0 0 0.7rem;
+  color: var(--calm-muted);
+  font-weight: 600;
+}
+
+.app-shell .dash-shop-results .shop-flight-results-layout {
+  grid-template-columns: minmax(240px, 272px) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.app-shell .dash-shop-results .shop-flight-filters-panel {
+  border-color: var(--calm-line);
+  box-shadow: 0 8px 22px rgba(15, 51, 64, 0.1);
+}
+
+.app-shell .dash-shop-results .shop-ticket-list {
+  gap: 1.15rem;
+}
+
+.app-shell .dash-shop-results .shop-ticket-card-v2.shop-ticket-card-bp {
+  grid-template-columns: minmax(0, 1fr) 15rem;
+  border-color: var(--calm-line);
+  box-shadow: 0 10px 26px rgba(15, 51, 64, 0.14);
+}
+
+.app-shell .dash-shop-results .shop-ticket-card-v2.shop-ticket-card-bp::before,
+.app-shell .dash-shop-results .shop-ticket-card-v2.shop-ticket-card-bp::after {
+  left: 15rem;
+  background: var(--calm-paper);
+}
+
+html[dir="ltr"] .app-shell .dash-shop-results .shop-ticket-card-v2.shop-ticket-card-bp::before,
+html[dir="ltr"] .app-shell .dash-shop-results .shop-ticket-card-v2.shop-ticket-card-bp::after {
+  left: auto;
+  right: 15rem;
+}
+
+.app-shell .dash-shop-results .shop-ticket-card-v2.shop-ticket-card-bp > .shop-ticket-body-v2 {
+  padding: 1rem 1.15rem 1.05rem 1.25rem;
+}
+
+html[dir="ltr"] .app-shell .dash-shop-results .shop-ticket-card-v2.shop-ticket-card-bp > .shop-ticket-body-v2 {
+  padding: 1rem 1.25rem 1.05rem 1.15rem;
+}
+
+.app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-leg-v2 {
+  padding: 1rem 1rem 1.1rem;
+}
+
+.app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-airline-logo img,
+.app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-airline-logo .shop-ticket-logo-fallback {
+  width: 72px;
+  height: 72px;
+}
+
+.app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-airline-text strong {
+  font-size: 1.12rem;
+}
+
+.app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-clock {
+  font-size: 1.85rem;
+}
+
+.app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-iata {
+  font-size: 0.98rem;
+  max-width: 14rem;
+}
+
+.app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-day,
+.app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-meta-duration {
+  font-size: 0.88rem;
+}
+
+.app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-price-block {
+  padding: 1.15rem 0.8rem 1rem;
+}
+
+.app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-side-v2 .shop-ticket-price {
+  font-size: 1.75rem;
+}
+
+.app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-stub-totals span {
+  font-size: 0.8rem;
+}
+
+.app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-side-v2 .shop-ticket-details-btn {
+  min-height: 2.7rem;
+  font-size: 0.95rem;
+}
+
+@media (max-width: 1100px) {
+  .app-shell .dash-shop-results .shop-flight-sort-tabs-main {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .app-shell .dash-shop-results .shop-flight-sort-tabs {
+    display: block !important;
+    overflow: visible;
+  }
+
+  .app-shell .dash-shop-results .shop-flight-sort-tabs-main {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.4rem;
+    width: 100%;
+    overflow: visible;
+  }
+
+  .app-shell .dash-shop-results .shop-flight-sort-tab {
+    min-height: 0;
+    padding: 0.55rem 0.35rem 0.5rem;
+  }
+
+  .app-shell .dash-shop-results .shop-flight-sort-tab-why {
+    display: none;
+  }
+
+  .app-shell .dash-shop-results .shop-flight-sort-tab-price {
+    font-size: 0.92rem;
+  }
+
+  .app-shell .dash-shop-results .shop-flight-sort-tab-meta {
+    font-size: 0.68rem;
+  }
+
+  .app-shell .dash-shop-results .shop-flight-results-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .app-shell .dash-shop-results .shop-ticket-card-v2.shop-ticket-card-bp {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "badges"
+      "body"
+      "side";
+  }
+
+  .app-shell .dash-shop-results .shop-ticket-card-v2.shop-ticket-card-bp::before,
+  .app-shell .dash-shop-results .shop-ticket-card-v2.shop-ticket-card-bp::after {
+    display: none;
+  }
+
+  .app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-clock {
+    font-size: 1.45rem;
+  }
+
+  .app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-side-v2 .shop-ticket-price {
+    font-size: 1.45rem;
+  }
 }

@@ -237,7 +237,10 @@ export function formatStaffMinutes(mins: number, lang: "ar" | "en") {
   if (lang === "en") {
     return [h ? `${h}h` : "", m ? `${m}m` : ""].filter(Boolean).join(" ");
   }
-  return [h ? `${h}س` : "", m ? `${m}د` : ""].filter(Boolean).join(" ");
+  const parts: string[] = [];
+  if (h) parts.push(`\u2066${h}س\u2069`);
+  if (m || h === 0) parts.push(`\u2066${m}د\u2069`);
+  return parts.join(" ");
 }
 
 export function readSavedSearches(): SavedStaffSearch[] {

@@ -7,6 +7,7 @@ import { airlineLogo, formatClock, formatDay } from "@/lib/flight-search";
 import { useDashI18n } from "@/lib/dashboard-i18n";
 import { currencyMinorFactor } from "@watesly-travel/shared";
 import { formatMoneyMinor } from "@/lib/format";
+import { StaffFlightTickets } from "./StaffFlightTicket";
 import {
   formatStaffMinutes,
   itineraryKey,
@@ -486,69 +487,35 @@ export function StaffFlightDesk(props: Props) {
             </tbody>
           </table>
         </div>
-      ) : (
+      ) : view === "compact" ? (
         <div className="staff-flight-list">
           {sorted.map(({ flight, facts: row }) => (
-            <article key={flight.id} className={view === "compact" ? "staff-flight-card staff-flight-compact" : "staff-flight-card"}>
-              {view === "compact" ? (
-                <>
-                  <input type="checkbox" checked={selected.includes(flight.id)} onChange={() => toggle(flight.id)} aria-label={en ? "Compare" : "مقارنة"} />
-                  <div>
-                    <strong>{row.airline || flight.description}</strong>
-                    <small>
-                      {formatClock(row.departAt)} {row.segments[0]?.from} → {formatClock(row.arriveAt)} {row.segments.at(-1)?.to}
-                      {" · "}
-                      {formatStaffMinutes(row.durationMinutes, lang) || na(lang)}
-                      {" · "}
-                      {row.stops === 0 ? (en ? "Direct" : "مباشر") : `${row.stops} ${en ? "stops" : "توقف"}`}
-                    </small>
-                  </div>
-                  <strong>{money(flight.sellAmountMinor, flight.currency)}</strong>
-                  <button type="button" className="btn" onClick={() => props.onBook(flight)}>
-                    {en ? "Continue" : "متابعة"}
-                  </button>
-                </>
-              ) : (
-                <>
-                  <div className="staff-flight-card-main">
-                    <Leg facts={row} lang={lang} />
-                    {row.returnSegments.length ? <Leg facts={row} lang={lang} returning /> : null}
-                    <div className="staff-flight-tags">
-                      {row.cabin ? <em>{cabinText(row.cabin, lang)}</em> : null}
-                      {row.fareBrand ? <em>{row.fareBrand}</em> : null}
-                      {row.change.state !== "unknown" ? <em>{en ? "Change" : "تعديل"}: {flagText(row.change.state, lang)}</em> : null}
-                      {row.refund.state !== "unknown" ? <em>{en ? "Refund" : "استرداد"}: {flagText(row.refund.state, lang)}</em> : null}
-                      {!row.cabin && !row.fareBrand ? <em className="staff-flight-na">{en ? "Fare details not sent" : "المورد لم يرسل تفاصيل الأجرة"}</em> : null}
-                    </div>
-                  </div>
-                  <aside className="staff-flight-side">
-                    <strong>{money(flight.sellAmountMinor, flight.currency)}</strong>
-                    <small>
-                      {en ? `Total for ${pax}` : `الإجمالي لـ ${pax}`}
-                      {pax > 1 ? ` · ${money(Math.round(flight.sellAmountMinor / pax), flight.currency)}` : ""}
-                    </small>
-                    {anyCost ? (
-                      <small>
-                        {en ? "Cost" : "التكلفة"} {money(flight.costAmountMinor, flight.currency)}
-                        {" · "}
-                        {en ? "Profit" : "ربح"} {money(flight.profitAmountMinor, flight.currency)}
-                      </small>
-                    ) : null}
-                    <label className="staff-flight-chip">
-                      <input type="checkbox" checked={selected.includes(flight.id)} onChange={() => toggle(flight.id)} /> {en ? "Compare" : "قارن"}
-                    </label>
-                    <button type="button" className="btn secondary" onClick={() => { setOpenId(flight.id); setTab("overview"); }}>
-                      {en ? "Details" : "التفاصيل"}
-                    </button>
-                    <button type="button" className="btn" onClick={() => props.onBook(flight)}>
-                      {en ? "Continue" : "متابعة"}
-                    </button>
-                  </aside>
-                </>
-              )}
+            <article key={flight.id} className="staff-flight-card staff-flight-compact">
+              <input type="checkbox" checked={selected.includes(flight.id)} onChange={() => toggle(flight.id)} aria-label={en ? "Compare" : "مقارنة"} />
+              <div>
+                <strong>{row.airline || flight.description}</strong>
+                <small>
+                  {formatClock(row.departAt)} {row.segments[0]?.from} → {formatClock(row.arriveAt)} {row.segments.at(-1)?.to}
+                  {" · "}
+                  {formatStaffMinutes(row.durationMinutes, lang) || na(lang)}
+                  {" · "}
+                  {row.stops === 0 ? (en ? "Direct" : "مباشر") : `${row.stops} ${en ? "stops" : "توقف"}`}
+                </small>
+              </div>
+              <strong>{money(flight.sellAmountMinor, flight.currency)}</strong>
+              <button type="button" className="btn" onClick={() => props.onBook(flight)}>
+                {en ? "Continue" : "متابعة"}
+              </button>
             </article>
           ))}
         </div>
+      ) : (
+        <StaffFlightTickets
+          rows={sorted}
+          route={props.route}
+          canViewCost={anyCost}
+          onBook={props.onBook}
+        />
       )}
 
       {props.quoteId ? (

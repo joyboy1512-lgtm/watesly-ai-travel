@@ -11,23 +11,16 @@ import { HotelDetailModal } from "@/components/hotels/HotelDetailModal";
 import { HotelLiveBadge } from "@/components/hotels/HotelLiveBadge";
 import { TransferSearchCard } from "@/components/hotels/TransferSearchCard";
 import { ActivitySearchCard } from "@/components/hotels/ActivitySearchCard";
-import { ShopFlightResults } from "@/components/shop/ShopFlightResults";
+import { StaffFlightDesk, StaffSearchHistory } from "@/components/dashboard/StaffFlightDesk";
+import { rememberSearch, readSavedSearches, type SavedStaffSearch } from "@/components/dashboard/staff-flight-read";
 import { ShopHotelResults } from "@/components/shop/ShopHotelResults";
 import { ShopI18nProvider } from "@/components/shop/ShopI18nProvider";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getSession } from "@/lib/api";
 import { DashLtr, useDashI18n } from "@/lib/dashboard-i18n";
 import { saveFlightDraft, saveHotelDraft, saveTransferDraft, saveActivityDraft } from "@/lib/booking-draft";
 import { getPreferredCurrency } from "@/lib/currency";
 import { formatMoneyMinor } from "@/lib/format";
 import { formatDeskStamp, inquiryNextLabel } from "../sales-desk";
-import {
-  collectFlightFacets,
-  defaultFlightFilters as shopDefaultFlightFilters,
-  filterAndSortFlights,
-  type FlightOfferRow,
-  type FlightSearchFilters,
-  type FlightSortKey,
-} from "@/lib/flight-search";
 import {
   collectFilterFacets,
   defaultHotelFilters,
@@ -566,6 +559,11 @@ export default function InquiriesPage() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState<SearchResponse | null>(null);
+  const [searchMs, setSearchMs] = useState<number | null>(null);
+  const [searchedAt, setSearchedAt] = useState<string | null>(null);
+  const [savedSearches, setSavedSearches] = useState<SavedStaffSearch[]>([]);
+  const [pendingReplay, setPendingReplay] = useState(0);
+  const searchRef = useRef<() => Promise<void>>(async () => undefined);
   const [currentInquiryId, setCurrentInquiryId] = useState<string | null>(null);
   const [sortKey, setSortKey] = useState<SortKey>("best");
   const [detailFlightId, setDetailFlightId] = useState<string | null>(null);
@@ -603,11 +601,6 @@ export default function InquiriesPage() {
     destinationCodeOnly: "",
     hotelQuery: "",
   });
-  const [shopFlightFilters, setShopFlightFilters] = useState<FlightSearchFilters>(
-    shopDefaultFlightFilters(),
-  );
-  const [shopFlightSort, setShopFlightSort] = useState<FlightSortKey>("best");
-
   const defaultFlightFilters = {
     maxPrice: "",
     stops: "any" as "any" | "0" | "1",
@@ -1029,22 +1022,6 @@ export default function InquiriesPage() {
     [search?.hotels],
   );
 
-  const shopFlightsRaw = (search?.flights || []) as FlightOfferRow[];
-  const shopFlightFacets = useMemo(
-    () => collectFlightFacets(shopFlightsRaw),
-    [search?.flights],
-  );
-  const shopFilteredFlights = useMemo(
-    () =>
-      filterAndSortFlights(
-        shopFlightsRaw,
-        shopFlightFilters,
-        shopFlightSort,
-        form.directOnly,
-      ),
-    [shopFlightsRaw, shopFlightFilters, shopFlightSort, form.directOnly],
-  );
-
   const hotelShopFilters: HotelSearchFilters = useMemo(
     () => ({
       ...defaultHotelFilters(),
@@ -1262,6 +1239,7 @@ export default function InquiriesPage() {
   }
 
   async function createAndSearch() {
+    const started = performance.now();
     setError("");
     setMessage("");
     setSearch(null);
@@ -1487,6 +1465,31 @@ export default function InquiriesPage() {
       );
       setCurrentInquiryId(inquiry.id);
       setSearch(result);
+      setSearchMs(performance.now() - started);
+      setSearchedAt(
+        new Date().toLocaleTimeString(en ? "en-GB" : "ar-KW", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      );
+      if (mode !== "stays") {
+        setSavedSearches(
+          rememberSearch({
+            origin: form.origin,
+            originLabel: form.originLabel,
+            destination: form.destination,
+            destinationLabel: form.destinationLabel,
+            departDate: form.departDate,
+            returnDate: form.returnDate,
+            tripType,
+            adults: form.adults,
+            children: form.children,
+            infants: form.infants,
+            cabinClass: form.cabinClass,
+            at: new Date().toISOString(),
+          }),
+        );
+      }
       setMessage(
         mode === "stays"
           ? `تم جلب ${result.hotels.length} إقامة عبر ${result.providerName}`
@@ -1500,10 +1503,41 @@ export default function InquiriesPage() {
     }
   }
 
+  searchRef.current = createAndSearch;
+
+  useEffect(() => {
+    setSavedSearches(readSavedSearches());
+  }, []);
+
+  useEffect(() => {
+    if (!pendingReplay) return;
+    setPendingReplay(0);
+    void searchRef.current();
+  }, [pendingReplay]);
+
+  function applySavedSearch(row: SavedStaffSearch) {
+    setMode("flights");
+    setTripType(row.tripType);
+    setForm((current) => ({
+      ...current,
+      origin: row.origin,
+      originLabel: row.originLabel || row.origin,
+      destination: row.destination,
+      destinationLabel: row.destinationLabel || row.destination,
+      departDate: row.departDate,
+      returnDate: row.returnDate || current.returnDate,
+      adults: row.adults,
+      children: row.children,
+      infants: row.infants,
+      cabinClass: row.cabinClass,
+    }));
+    setPendingReplay((value) => value + 1);
+  }
+
   return (
     <ShopI18nProvider manageDocument={false}>
     <AppShell title="الاستعلامات المباشرة">
-      <section className="flight-hero">
+      <section className="flight-hero" id="staff-flight-search">
         <div className="flight-hero-tabs">
           <button
             type="button"
@@ -2218,33 +2252,69 @@ export default function InquiriesPage() {
         ) : null}
         {error ? <p className="flight-status error">{error}</p> : null}
       </section>
+      {mode === "flights" && !search ? (
+        <StaffSearchHistory rows={savedSearches} onApply={applySavedSearch} />
+      ) : null}
 
       {search ? (
         <div className="results-layout results-layout-solo">
           <div className="results-main">
             {mode === "flights" ? (
-              <div className="dash-shop-results">
-                <ShopFlightResults
-                  flights={shopFilteredFlights}
-                  totalCount={shopFlightsRaw.length}
-                  filters={shopFlightFilters}
-                  facets={shopFlightFacets}
-                  sortKey={shopFlightSort}
-                  origin={form.origin}
-                  destination={form.destination}
-                  originLabel={form.originLabel}
-                  destinationLabel={form.destinationLabel}
-                  passengers={form.adults + form.children + form.infants}
-                  onFiltersChange={setShopFlightFilters}
-                  onSortChange={setShopFlightSort}
-                  onResetFilters={() => {
-                    setShopFlightFilters(shopDefaultFlightFilters());
-                    setForm((f) => ({ ...f, directOnly: false }));
-                  }}
-                  onSelectFlight={(flight) => setDetailFlightId(flight.id)}
-                  onViewDetails={(flight) => setDetailFlightId(flight.id)}
-                />
-              </div>
+              <StaffFlightDesk
+                flights={search.flights}
+                providerName={search.flightProviderName || search.providerName}
+                liveMode={Boolean(search.liveMode)}
+                searchMs={searchMs}
+                searchedAt={searchedAt}
+                quoteId={search.quote?.id}
+                canViewCost={getSession()?.permissions?.includes("pricing.view_cost") ?? false}
+                savedSearches={savedSearches}
+                route={{
+                  origin: form.origin,
+                  originLabel: form.originLabel,
+                  destination: form.destination,
+                  destinationLabel: form.destinationLabel,
+                  departDate: form.departDate,
+                  returnDate: form.returnDate,
+                  tripType,
+                  adults: form.adults,
+                  children: form.children,
+                  infants: form.infants,
+                  cabinClass: form.cabinClass,
+                }}
+                onResearch={() => void createAndSearch()}
+                onEditSearch={() =>
+                  document.getElementById("staff-flight-search")?.scrollIntoView({ behavior: "smooth" })
+                }
+                onApplySaved={applySavedSearch}
+                onBook={(flight) => {
+                  saveFlightDraft({
+                    flight: {
+                      id: flight.id,
+                      description: flight.description,
+                      sellAmountMinor: flight.sellAmountMinor,
+                      currency: flight.currency,
+                      details: flight.details,
+                    },
+                    origin: form.origin,
+                    destination: form.destination,
+                    originLabel: form.originLabel,
+                    destinationLabel: form.destinationLabel,
+                    departDate: form.departDate,
+                    returnDate: tripType === "roundtrip" ? form.returnDate : undefined,
+                    tripType,
+                    adults: form.adults,
+                    children: form.children,
+                    infants: form.infants,
+                    cabinClass: form.cabinClass,
+                    createdAt: new Date().toISOString(),
+                    inquiryId: currentInquiryId || undefined,
+                    quoteId: search.quote?.id,
+                    quoteItemId: resolveQuoteItemId(flight.id, "flight"),
+                  });
+                  router.push("/dashboard/inquiries/book");
+                }}
+              />
             ) : mode === "cars" || mode === "activities" ? (
 
               <div className="results-sort">
@@ -2720,26 +2790,20 @@ export default function InquiriesPage() {
                           cabin?: string;
                           checked?: string;
                         };
-                        return (
-                          <>
-                            <li>
-                              <span>{bag.personal || "حقيبة شخصية"}</span>
-                              <em>مشمولة</em>
-                            </li>
-                            <li>
-                              <span>
-                                {bag.cabin || "حقيبة يد 23×40×55 سم · حتى 7 كجم"}
-                              </span>
-                              <em>مشمولة</em>
-                            </li>
-                            <li>
-                              <span>
-                                {bag.checked || "وزن مسجّل حتى 30 كجم"}
-                              </span>
-                              <em>مشمولة</em>
-                            </li>
-                          </>
-                        );
+                        const rows = [
+                          bag.personal ? { label: bag.personal, note: en ? "Sent by supplier" : "من المورد" } : null,
+                          bag.cabin ? { label: bag.cabin, note: en ? "Sent by supplier" : "من المورد" } : null,
+                          bag.checked ? { label: bag.checked, note: en ? "Sent by supplier" : "من المورد" } : null,
+                        ].filter(Boolean) as Array<{ label: string; note: string }>;
+                        if (!rows.length) {
+                          return <li><span>{en ? "The supplier did not send baggage." : "المورد لم يرسل بيانات الأمتعة."}</span></li>;
+                        }
+                        return rows.map((row) => (
+                          <li key={row.label}>
+                            <span>{row.label}</span>
+                            <em>{row.note}</em>
+                          </li>
+                        ));
                       })()}
                     </ul>
                   </section>
@@ -2767,7 +2831,9 @@ export default function InquiriesPage() {
                           <>
                             <p className="flight-modal-fare-note">
                               {policies.noteAr ||
-                                `تذكرة قياسية حسب سياسة ${String(f.details.airline || "شركة الطيران")}.`}
+                                (en
+                                  ? "The supplier did not send fare-rule text."
+                                  : "المورد لم يرسل نص شروط الأجرة.")}
                             </p>
                             {typeof fare.taxesAmountMinor === "number" ? (
                               <p className="hint" style={{ margin: "0.35rem 0" }}>
@@ -2781,28 +2847,32 @@ export default function InquiriesPage() {
                             <ul className="flight-modal-list soft">
                               <li>
                                 <span>
-                                  {policies.changeable
-                                    ? `يمكن تغيير الرحلة${
-                                        policies.changeFeeKwd === 0
-                                          ? " مجانًا"
-                                          : policies.changeFeeKwd
-                                            ? ` · رسوم تقريبية ${policies.changeFeeKwd} د.ك`
-                                            : " برسوم"
-                                      }`
-                                    : "لا يمكن تغيير هذه التذكرة"}
+                                  {typeof policies.changeable !== "boolean"
+                                    ? "المورد لم يرسل شرط التعديل"
+                                    : policies.changeable
+                                      ? `يمكن تغيير الرحلة${
+                                          policies.changeFeeKwd === 0
+                                            ? " مجانًا"
+                                            : policies.changeFeeKwd
+                                              ? ` · رسوم تقريبية ${policies.changeFeeKwd} د.ك`
+                                              : " برسوم"
+                                        }`
+                                      : "لا يمكن تغيير هذه التذكرة"}
                                 </span>
                               </li>
                               <li>
                                 <span>
-                                  {policies.refundable
-                                    ? `قابلة للاسترداد${
-                                        policies.cancelFeeKwd
-                                          ? ` · رسوم إلغاء تقريبية ${policies.cancelFeeKwd} د.ك`
-                                          : ""
-                                      }`
-                                    : policies.cancelFeeKwd
-                                      ? `إلغاء برسوم تقريبية ${policies.cancelFeeKwd} د.ك`
-                                      : "غير قابلة للاسترداد"}
+                                  {typeof policies.refundable !== "boolean"
+                                    ? "المورد لم يرسل شرط الاسترداد"
+                                    : policies.refundable
+                                      ? `قابلة للاسترداد${
+                                          policies.cancelFeeKwd
+                                            ? ` · رسوم إلغاء تقريبية ${policies.cancelFeeKwd} د.ك`
+                                            : ""
+                                        }`
+                                      : policies.cancelFeeKwd
+                                        ? `إلغاء برسوم تقريبية ${policies.cancelFeeKwd} د.ك`
+                                        : "غير قابلة للاسترداد"}
                                 </span>
                               </li>
                               {f.details.scenario &&
@@ -2818,21 +2888,6 @@ export default function InquiriesPage() {
                         );
                       })()}
                     </div>
-                  </section>
-
-                  <section className="flight-modal-section split">
-                    <div>
-                      <h3>إضافات قد تعجبك</h3>
-                      <p>يمكن إضافتها مقابل رسوم</p>
-                    </div>
-                    <ul className="flight-modal-list soft">
-                      <li>
-                        <span>
-                          تذكرة مرنة — إمكانية تغيير التاريخ (+ رسوم إضافية)
-                        </span>
-                        <em>متاح لاحقًا</em>
-                      </li>
-                    </ul>
                   </section>
 
                   <footer className="flight-modal-foot">

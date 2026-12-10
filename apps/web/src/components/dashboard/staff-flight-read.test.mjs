@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { itineraryKey, readStaffFlight, recommendScore } from "./staff-flight-read.ts";
+import { formatStaffMinutes, itineraryKey, readStaffFlight, recommendScore } from "./staff-flight-read.ts";
 
 describe("readStaffFlight", () => {
   it("reads supplier segments, bags, and conditions without inventing missing fields", () => {
@@ -91,5 +91,10 @@ describe("readStaffFlight", () => {
       ),
       "KU1|2027-01-09T08:00:00|KWI|DXB",
     );
+  });
+
+  it("keeps Arabic hours before minutes inside one direction run", () => {
+    assert.equal(formatStaffMinutes(103, "ar"), "\u20661س 43د\u2069");
+    assert.equal(formatStaffMinutes(43, "ar"), "\u206643د\u2069");
   });
 });

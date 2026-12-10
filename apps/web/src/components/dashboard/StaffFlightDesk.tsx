@@ -52,6 +52,8 @@ type Props = {
   onEditSearch: () => void;
   onApplySaved: (row: SavedStaffSearch) => void;
   onBook: (flight: StaffFlightOffer) => void;
+  /** The old side filter column is already filtering these flights. */
+  sideFilters?: boolean;
 };
 
 function na(lang: "ar" | "en") {
@@ -336,9 +338,14 @@ export function StaffFlightDesk(props: Props) {
             </button>
           ))}
         </div>
+        {props.sideFilters && anyCost ? (
+          <button type="button" className={`staff-flight-quiet${showProfitCols ? " on" : ""}`} onClick={() => setShowProfitCols((v) => !v)}>
+            {en ? "Cost columns" : "أعمدة التكلفة"}
+          </button>
+        ) : null}
       </section>
 
-      <section className="staff-flight-filters">
+      {props.sideFilters ? null : <section className="staff-flight-filters">
         <label>
           {en ? "Stops" : "التوقفات"}
           <select value={stops} onChange={(e) => setStops(e.target.value)}>
@@ -391,7 +398,7 @@ export function StaffFlightDesk(props: Props) {
             {en ? "Cost columns" : "أعمدة التكلفة"}
           </button>
         ) : null}
-      </section>
+      </section>}
 
       {compared.length >= 2 ? (
         <section className="staff-flight-compare">

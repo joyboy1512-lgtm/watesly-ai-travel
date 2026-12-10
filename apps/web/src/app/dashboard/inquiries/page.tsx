@@ -13,6 +13,7 @@ import { TransferSearchCard } from "@/components/hotels/TransferSearchCard";
 import { ActivitySearchCard } from "@/components/hotels/ActivitySearchCard";
 import { StaffFlightDesk, StaffSearchHistory } from "@/components/dashboard/StaffFlightDesk";
 import { rememberSearch, readSavedSearches, type SavedStaffSearch } from "@/components/dashboard/staff-flight-read";
+import { ShopFlightFilters } from "@/components/shop/ShopFlightFilters";
 import { ShopHotelResults } from "@/components/shop/ShopHotelResults";
 import { ShopI18nProvider } from "@/components/shop/ShopI18nProvider";
 import { apiFetch, getSession } from "@/lib/api";
@@ -30,6 +31,12 @@ import {
   type HotelSearchFilters,
 } from "@/lib/hotel-search";
 import { saveHotelSearchSession } from "@/lib/hotel-search-session";
+import {
+  collectFlightFacets,
+  countFlightFilters,
+  defaultFlightFilters as emptyFlightFilters,
+  filterAndSortFlights,
+} from "@/lib/flight-search";
 
 type TransferPointKind = "airport" | "hotel" | "address";
 
@@ -634,6 +641,8 @@ export default function InquiriesPage() {
     destinationCodeOnly: "",
     hotelQuery: "",
   };
+  const [shopFlightFilters, setShopFlightFilters] = useState(emptyFlightFilters);
+  const [flightFiltersOpen, setFlightFiltersOpen] = useState(false);
 
   const nights = nightsBetween(form.departDate, form.returnDate);
 
@@ -986,6 +995,19 @@ export default function InquiriesPage() {
     filters,
     sortKey,
   ]);
+
+  const flightFacets = useMemo(
+    () => collectFlightFacets(search?.flights || []),
+    [search],
+  );
+  const ticketFlights = useMemo(() => {
+    if (!search) return [];
+    const ids = new Set(
+      filterAndSortFlights(search.flights, shopFlightFilters, "best", form.directOnly).map((row) => row.id),
+    );
+    return search.flights.filter((row) => ids.has(row.id));
+  }, [search, shopFlightFilters, form.directOnly]);
+  const flightFilterCount = countFlightFilters(shopFlightFilters, form.directOnly);
 
   const detailFlight = useMemo(
     () =>
@@ -2260,8 +2282,51 @@ export default function InquiriesPage() {
         <div className="results-layout results-layout-solo">
           <div className="results-main">
             {mode === "flights" ? (
+              <div className="dash-shop-results staff-flight-with-filters">
+                {flightFiltersOpen ? (
+                  <button
+                    type="button"
+                    className="shop-filters-sheet-backdrop"
+                    aria-label={i18n.lang === "en" ? "Close filters" : "إغلاق الفلاتر"}
+                    onClick={() => setFlightFiltersOpen(false)}
+                  />
+                ) : null}
+                <button
+                  type="button"
+                  className="shop-flight-filters-mobile-toggle"
+                  onClick={() => setFlightFiltersOpen((open) => !open)}
+                >
+                  {flightFiltersOpen
+                    ? i18n.lang === "en"
+                      ? "Hide filters"
+                      : "إخفاء الفلاتر"
+                    : i18n.lang === "en"
+                      ? "Filters"
+                      : "الفلاتر"}
+                  {flightFilterCount > 0 ? (
+                    <span className="shop-filters-count-badge">{flightFilterCount}</span>
+                  ) : null}
+                </button>
+                <div className="shop-flight-results-layout">
+                  <aside className={`shop-flight-filters-desktop shop-filters-sheet${flightFiltersOpen ? " open" : ""}`}>
+                    <div className="shop-filters-sheet-head">
+                      <strong>{i18n.lang === "en" ? "Filters" : "الفلاتر"}</strong>
+                      <button type="button" onClick={() => setFlightFiltersOpen(false)}>
+                        {i18n.lang === "en" ? "Done" : "تم"}
+                      </button>
+                    </div>
+                    <ShopFlightFilters
+                      filters={shopFlightFilters}
+                      facets={flightFacets}
+                      originLabel={form.originLabel || form.origin}
+                      destinationLabel={form.destinationLabel || form.destination}
+                      onChange={setShopFlightFilters}
+                    />
+                  </aside>
+                  <div className="shop-flight-results-main">
               <StaffFlightDesk
-                flights={search.flights}
+                flights={ticketFlights}
+                sideFilters
                 providerName={search.flightProviderName || search.providerName}
                 liveMode={Boolean(search.liveMode)}
                 searchMs={searchMs}
@@ -2315,6 +2380,9 @@ export default function InquiriesPage() {
                   router.push("/dashboard/inquiries/book");
                 }}
               />
+                  </div>
+                </div>
+              </div>
             ) : mode === "cars" || mode === "activities" ? (
 
               <div className="results-sort">

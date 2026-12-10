@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { airportPlaceLabel } from "@/lib/airport-cities";
 import { composeFromLegs, composeFromPackage, tripReadyForSelection, type ComposedTrip } from "@/lib/flight-compose";
-import { extractLeg, legKey } from "@/lib/flight-leg-selection";
+import { extractLeg, legKey, type SelectedLeg } from "@/lib/flight-leg-selection";
 import { airlineLogo, formatClock, layoverMinutes } from "@/lib/flight-search";
 import { formatMoneyMinor } from "@/lib/format";
 import { useDashI18n } from "@/lib/dashboard-i18n";
@@ -300,6 +300,49 @@ function DetailPanel({
   );
 }
 
+function BarLeg({
+  kind,
+  leg,
+  lang,
+  onDetails,
+}: {
+  kind: LegKind;
+  leg: SelectedLeg | null;
+  lang: Lang;
+  onDetails: () => void;
+}) {
+  const en = lang === "en";
+  const title = kind === "out" ? (en ? "Outbound" : "الذهاب") : en ? "Return" : "العودة";
+  const detail = kind === "out" ? (en ? "Outbound details" : "تفاصيل الذهاب") : en ? "Return details" : "تفاصيل العودة";
+  if (!leg) {
+    return (
+      <div className="staff-ticket-bar-leg is-empty">
+        <div>
+          <strong>{title}</strong>
+          <span>{en ? "Choose a flight" : "اختر رحلة"}</span>
+        </div>
+      </div>
+    );
+  }
+  const logo = airlineLogo(leg.airlineCode, 64);
+  return (
+    <div className="staff-ticket-bar-leg">
+      {logo ? <img src={logo} alt="" /> : <span className="staff-ticket-mark">{leg.airlineCode || "—"}</span>}
+      <div>
+        <strong>{leg.airlineName} · {title}</strong>
+        <span className="staff-ticket-bar-path">
+          <bdi>{formatClock(leg.departAt)}</bdi>
+          <bdi>{leg.from}</bdi>
+          <span className="staff-ticket-arrow" aria-hidden>→</span>
+          <bdi>{formatClock(leg.arriveAt)}</bdi>
+          <bdi>{leg.to}</bdi>
+        </span>
+        <button type="button" className="staff-ticket-bar-link" onClick={onDetails}>{detail}</button>
+      </div>
+    </div>
+  );
+}
+
 export function StaffFlightTickets({
   rows,
   route,
@@ -389,10 +432,30 @@ export function StaffFlightTickets({
   }
 
   const ready = trip ? tripReadyForSelection(trip, round) : false;
+  const outboundOffer = outKey ? byKey.out.get(outKey) : undefined;
+  const returnOffer = retKey ? byKey.ret.get(retKey) : undefined;
+  const outboundLeg = outboundOffer ? extractLeg(outboundOffer, "outbound") : null;
+  const returnLeg = returnOffer ? extractLeg(returnOffer, "return") : null;
+  const showBar = Boolean(outboundLeg || returnLeg);
+  const shownMoney = trip
+    ? money(trip.totalPriceMinor, trip.currency)
+    : outboundLeg
+      ? money(outboundLeg.priceMinor, outboundLeg.currency)
+      : returnLeg
+        ? money(returnLeg.priceMinor, returnLeg.currency)
+        : "—";
   const titles = ["Airlines", "Departure", "Duration", "Arrival"];
 
+  function openLeg(kind: LegKind, offer: StaffFlightOffer | undefined) {
+    if (!offer) return;
+    setOpen({ id: offer.id, leg: kind, tab: "itinerary" });
+    requestAnimationFrame(() => {
+      document.getElementById(`staff-ticket-${offer.id}`)?.scrollIntoView({ block: "center" });
+    });
+  }
+
   return (
-    <div className="staff-ticket-board" dir={dir}>
+    <div className={`staff-ticket-board${showBar ? " has-pick" : ""}`} dir={dir}>
       <div className={`staff-ticket-cols${round ? "" : " is-oneway"} staff-ticket-head`}>
         <div className="staff-ticket-leg staff-ticket-leg-head">
           <RoutePill
@@ -403,7 +466,9 @@ export function StaffFlightTickets({
             badge={en ? "Outbound" : "الذهاب"}
             date={headDate(route.departDate, lang)}
           />
-          {titles.map((title) => <span key={`out-${title}`}>{title}</span>)}
+            {titles.map((title, index) => (
+              <span key={`out-${title}`} className={index < 3 ? "staff-ticket-col staff-ticket-col-lead" : "staff-ticket-col"}>{title}</span>
+            ))}
           <span />
         </div>
         {round ? <div className="staff-ticket-rule" /> : null}
@@ -417,7 +482,9 @@ export function StaffFlightTickets({
               badge={en ? "Return" : "العودة"}
               date={headDate(route.returnDate, lang)}
             />
-            {titles.map((title) => <span key={`ret-${title}`}>{title}</span>)}
+            {titles.map((title, index) => (
+              <span key={`ret-${title}`} className={index < 3 ? "staff-ticket-col staff-ticket-col-lead" : "staff-ticket-col"}>{title}</span>
+            ))}
             <span />
           </div>
         ) : null}
@@ -430,7 +497,7 @@ export function StaffFlightTickets({
         const hasReturn = facts.returnSegments.length > 0;
         const opened = open?.id === flight.id ? open : null;
         return (
-          <article key={flight.id} className="staff-ticket">
+          <article key={flight.id} id={`staff-ticket-${flight.id}`} className="staff-ticket">
             <div className={`staff-ticket-cols${hasReturn ? "" : " is-oneway"}`}>
               <LegGrid
                 facts={facts}
@@ -486,31 +553,27 @@ export function StaffFlightTickets({
         );
       })}
 
-      {trip ? (
+      {showBar ? (
         <div className="staff-ticket-bar" role="region" aria-label={en ? "Selected flights" : "الرحلات المختارة"}>
-          <div>
-            <strong>{en ? "Outbound" : "الذهاب"}</strong>
-            <span>
-              {trip.outbound.airlineName} · {formatClock(trip.outbound.departAt)} {trip.outbound.from} → {formatClock(trip.outbound.arriveAt)} {trip.outbound.to}
-            </span>
-          </div>
+          <BarLeg
+            kind="out"
+            leg={outboundLeg}
+            lang={lang}
+            onDetails={() => openLeg("out", outboundOffer)}
+          />
           {round ? (
-            <div>
-              <strong>{en ? "Return" : "العودة"}</strong>
-              <span>
-                {trip.return
-                  ? `${trip.return.airlineName} · ${formatClock(trip.return.departAt)} ${trip.return.from} → ${formatClock(trip.return.arriveAt)} ${trip.return.to}`
-                  : en
-                    ? "Choose a return"
-                    : "اختر العودة"}
-              </span>
-            </div>
+            <BarLeg
+              kind="return"
+              leg={returnLeg}
+              lang={lang}
+              onDetails={() => openLeg("return", returnOffer)}
+            />
           ) : null}
-          <div>
-            <strong>{money(trip.totalPriceMinor, trip.currency)}</strong>
-            <span>{en ? "Total" : "الإجمالي"}</span>
+          <div className="staff-ticket-bar-total">
+            <span>{en ? "Trip total" : "إجمالي الرحلة"}</span>
+            <strong>{shownMoney}</strong>
           </div>
-          <button type="button" disabled={!ready} onClick={() => bookTrip(trip)}>
+          <button type="button" className="staff-ticket-bar-book" disabled={!ready || !trip} onClick={() => trip && bookTrip(trip)}>
             {en ? "Book now" : "احجز الآن"}
           </button>
           <button type="button" className="staff-ticket-clear" onClick={() => { setOutKey(null); setRetKey(null); setNote(""); }}>

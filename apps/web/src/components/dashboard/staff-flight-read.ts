@@ -238,9 +238,9 @@ export function formatStaffMinutes(mins: number, lang: "ar" | "en") {
     return [h ? `${h}h` : "", m ? `${m}m` : ""].filter(Boolean).join(" ");
   }
   const parts: string[] = [];
-  if (h) parts.push(`\u2066${h}س\u2069`);
-  if (m || h === 0) parts.push(`\u2066${m}د\u2069`);
-  return parts.join(" ");
+  if (h) parts.push(`${h}س`);
+  if (m || h === 0) parts.push(`${m}د`);
+  return `\u2066${parts.join(" ")}\u2069`;
 }
 
 export function readSavedSearches(): SavedStaffSearch[] {

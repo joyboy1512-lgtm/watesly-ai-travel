@@ -1,0 +1,600 @@
+/* Calm visual layer for the staff dashboard.
+   Scoped to .app-shell so the public site is unchanged.
+   Color and surface, plus the inquiries search-results arrangement. */
+
+.app-shell {
+  --calm-paper: #c9d8e8;
+  --calm-card: #ffffff;
+  --calm-ink: #1c2b33;
+  --calm-muted: #5e6f76;
+  --calm-line: #b7c6d6;
+  --calm-navy: #1a3946;
+  --calm-navy-deep: #122a34;
+  --calm-sand: #f8fafc;
+  --calm-gold: #8d6840;
+  background: var(--calm-paper);
+  color: var(--calm-ink);
+}
+
+.app-shell .sidebar {
+  background: var(--calm-navy-deep);
+  border-inline-end-color: transparent;
+}
+
+.app-shell .brand-legal {
+  color: rgba(246, 241, 232, 0.62);
+}
+
+.app-shell .nav {
+  gap: 0.12rem;
+}
+
+.app-shell .nav a {
+  color: rgba(246, 241, 232, 0.78);
+  border-color: transparent;
+  border-radius: 8px;
+  padding: 0.52rem 0.75rem;
+  font-weight: 600;
+}
+
+.app-shell .nav a:hover {
+  color: #f7f4ee;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: transparent;
+}
+
+.app-shell .nav a.active {
+  color: #f7f4ee;
+  background: rgba(216, 163, 94, 0.14);
+  border-color: transparent;
+  box-shadow: inset 3px 0 0 #d8a35e;
+}
+
+.app-shell[dir="rtl"] .nav a.active {
+  box-shadow: inset -3px 0 0 #d8a35e;
+}
+
+.app-shell .topbar {
+  background: var(--calm-navy);
+  border-bottom-color: transparent;
+  box-shadow: none;
+}
+
+.app-shell .main.main-light,
+.app-shell .main:has(.dash) {
+  background: var(--calm-paper);
+  color: var(--calm-ink);
+}
+
+.app-shell .dash {
+  color: var(--calm-ink);
+  animation: none;
+}
+
+.app-shell .dash-hero {
+  border-bottom-color: var(--calm-line);
+}
+
+.app-shell .dash-hello {
+  color: var(--calm-gold);
+  font-weight: 600;
+}
+
+.app-shell .dash-hero h3,
+.app-shell .dash-stat span,
+.app-shell .dash-quick-card strong,
+.app-shell .dash-card-head h3 {
+  color: var(--calm-ink);
+}
+
+.app-shell .dash-hero .hint,
+.app-shell .dash-stat small,
+.app-shell .dash-quick-card p,
+.app-shell .dash-card .hint {
+  color: var(--calm-muted);
+}
+
+.app-shell .dash-banner {
+  background: var(--calm-sand);
+  border-color: rgba(141, 104, 64, 0.22);
+  color: #6d4e22;
+  box-shadow: none;
+}
+
+.app-shell .dash-mark {
+  background: var(--calm-sand);
+  border-color: rgba(141, 104, 64, 0.22);
+  color: var(--calm-gold);
+}
+
+.app-shell .dash-card,
+.app-shell .dash-stat,
+.app-shell .dash-quick-card,
+.app-shell .main.main-light .panel,
+.app-shell .cms-hero,
+.app-shell .cust-hero,
+.app-shell .wa-hero,
+.app-shell .prc-hero,
+.app-shell .bk-hero,
+.app-shell .quotes-hero,
+.app-shell .prov-hero,
+.app-shell .fx-hero {
+  background: #ffffff;
+  border: 1px solid var(--calm-line);
+  box-shadow: 0 8px 22px rgba(15, 51, 64, 0.12);
+}
+
+.app-shell .dash-quick-card,
+.app-shell .panel,
+.app-shell .customers-page {
+  animation: none;
+}
+
+.app-shell .dash-quick-card:hover {
+  transform: none;
+  border-color: #8d6840;
+  box-shadow: 0 8px 22px rgba(15, 51, 64, 0.12);
+}
+
+.app-shell a.dash-stat {
+  color: inherit;
+  text-decoration: none;
+}
+
+.app-shell .dash-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.app-shell .dash-stats + .dash-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 900px) {
+  .app-shell .dash-stats,
+  .app-shell .dash-stats + .dash-stats,
+  .app-shell .dash-quick {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .app-shell .dash-split,
+  .app-shell .dash-quick {
+    grid-template-columns: 1fr;
+  }
+}
+
+.app-shell .dash-wait-item {
+  background: var(--calm-sand);
+  border-color: rgba(141, 104, 64, 0.18);
+  color: var(--calm-ink);
+}
+
+.app-shell .dash-wait-item:hover {
+  transform: none;
+  background: #f3eee4;
+}
+
+.app-shell .dash-wait-item strong {
+  color: var(--calm-ink);
+}
+
+.app-shell .dash-wait-item p,
+.app-shell .dash-wait-item time {
+  color: var(--calm-muted);
+}
+
+.app-shell .dash-avatar {
+  background: var(--calm-navy);
+  color: #f6f1e8;
+  border-color: transparent;
+}
+
+.app-shell .main.main-light .hint,
+.app-shell .main.main-light .field span,
+.app-shell .main.main-light .field label {
+  color: var(--calm-muted);
+}
+
+.app-shell .main.main-light .field input,
+.app-shell .main.main-light .field textarea,
+.app-shell .main.main-light .field select,
+.app-shell .field input,
+.app-shell .field textarea,
+.app-shell .field select {
+  background: #fff;
+  color: var(--calm-ink);
+  border-color: var(--calm-line);
+}
+
+.app-shell .field input:focus,
+.app-shell .field textarea:focus,
+.app-shell .field select:focus,
+.app-shell .main.main-light .field input:focus,
+.app-shell .main.main-light .field textarea:focus,
+.app-shell .main.main-light .field select:focus {
+  border-color: rgba(141, 104, 64, 0.55);
+  box-shadow: 0 0 0 3px rgba(216, 163, 94, 0.16);
+}
+
+.app-shell .btn {
+  border-radius: 10px;
+}
+
+.app-shell .btn:hover {
+  transform: none;
+}
+
+.app-shell .main .btn:not(.secondary):not(.danger) {
+  background: var(--calm-navy);
+  border-color: var(--calm-navy);
+  color: #f6f1e8;
+}
+
+.app-shell .main .btn:not(.secondary):not(.danger):hover {
+  background: #245062;
+  border-color: #245062;
+  color: #fff;
+}
+
+.app-shell .main .btn.secondary {
+  background: transparent;
+  border-color: var(--calm-line);
+  color: var(--calm-navy);
+}
+
+.app-shell .main .btn.secondary:hover {
+  background: var(--calm-sand);
+  color: var(--calm-ink);
+}
+
+.app-shell .main.main-light .tab {
+  background: transparent;
+  border-color: var(--calm-line);
+  color: var(--calm-muted);
+}
+
+.app-shell .main.main-light .tab.active {
+  background: var(--calm-navy);
+  border-color: var(--calm-navy);
+  color: #f6f1e8;
+}
+
+.app-shell .table,
+.app-shell .bk-table,
+.app-shell .quotes-table,
+.app-shell .crm-table,
+.app-shell .prov-table,
+.app-shell .cust-table,
+.app-shell .cms-table,
+.app-shell .ta-table,
+.app-shell .prc-table {
+  background: var(--calm-card);
+}
+
+.app-shell .table th,
+.app-shell .bk-table th,
+.app-shell .quotes-table th,
+.app-shell .crm-table th,
+.app-shell .prov-table th,
+.app-shell .cust-table th,
+.app-shell .cms-table th,
+.app-shell .ta-table th,
+.app-shell .prc-table th,
+.app-shell .bk-table th:last-child {
+  background: var(--calm-navy);
+  color: #f6f1e8;
+  font-weight: 600;
+  border-bottom-color: transparent;
+}
+
+.app-shell .table tbody tr:nth-child(even) td,
+.app-shell .bk-table tbody tr:nth-child(even) td,
+.app-shell .quotes-table tbody tr:nth-child(even) td,
+.app-shell .prov-table tbody tr:nth-child(even) td,
+.app-shell .cust-table tbody tr:nth-child(even) td,
+.app-shell .cms-table tbody tr:nth-child(even) td {
+  background: #f7f4ee;
+}
+
+.app-shell .table tbody tr:hover td,
+.app-shell .bk-table tbody tr:hover td,
+.app-shell .quotes-table tbody tr:hover td,
+.app-shell .crm-table tbody tr:hover,
+.app-shell .prov-table tbody tr:hover td,
+.app-shell .cust-table tbody tr:hover td,
+.app-shell .cms-table tbody tr:hover td {
+  background: #f3eee4;
+}
+
+.app-shell .bk-table tfoot td {
+  background: var(--calm-navy-deep);
+}
+
+.app-shell .bk-mobile-total {
+  background: var(--calm-card);
+  border-color: var(--calm-line);
+}
+
+.app-shell .bk-mobile-totals-title,
+.app-shell .bk-mobile-select,
+.app-shell .bk-mobile-total strong {
+  color: var(--calm-ink);
+}
+
+.app-shell .bk-hero,
+.app-shell .quotes-hero,
+.app-shell .prov-hero,
+.app-shell .fx-hero {
+  background: var(--calm-card);
+  color: var(--calm-ink);
+  border: 1px solid var(--calm-line);
+  box-shadow: none;
+}
+
+.app-shell .bk-hero h3,
+.app-shell .bk-kicker,
+.app-shell .quotes-hero h3,
+.app-shell .prov-hero h3,
+.app-shell .fx-hero h3 {
+  color: var(--calm-ink);
+}
+
+.app-shell .bk-hero p,
+.app-shell .quotes-hero p,
+.app-shell .prov-hero p,
+.app-shell .fx-hero p {
+  color: var(--calm-muted);
+}
+
+.app-shell .bk-filters .field,
+.app-shell .bk-field-search,
+.app-shell .bk-field-status,
+.app-shell .bk-field-service,
+.app-shell .bk-field-route,
+.app-shell .bk-field-booked,
+.app-shell .bk-field-travel,
+.app-shell .quotes-field,
+.app-shell .quotes-field-status,
+.app-shell .quotes-field-service {
+  background: #fff;
+  border-color: var(--calm-line);
+  border-inline-start-color: #d8a35e;
+}
+
+.app-shell .dash-campaign-grid div,
+.app-shell .dash-summary-rows div {
+  background: var(--calm-sand);
+  border-color: rgba(141, 104, 64, 0.18);
+  color: var(--calm-ink);
+}
+
+.app-shell .dash-campaign-grid span,
+.app-shell .dash-summary-rows span {
+  color: var(--calm-muted);
+}
+
+.app-shell .dash-campaign-grid strong,
+.app-shell .dash-summary-rows strong {
+  color: var(--calm-navy);
+}
+
+.app-shell .dash-campaign-grid strong.danger {
+  color: #8a3d3d;
+}
+
+.app-shell .dash-meter-track {
+  background: #e7e1d6;
+  border-color: transparent;
+}
+
+.app-shell .dash-meter-fill {
+  background: #c4a574;
+}
+
+.app-shell .dash-badge {
+  background: #f8ecec;
+  color: #8a3d3d;
+  border-color: rgba(138, 61, 61, 0.25);
+}
+
+.app-shell .dash-badge.soft {
+  background: var(--calm-sand);
+  color: var(--calm-gold);
+  border-color: rgba(141, 104, 64, 0.22);
+}
+
+/* Inquiries: sort choices in one row, and a larger flight result card.
+   The public shop keeps its own flight layout. */
+.app-shell .dash-shop-results .shop-flight-results.kayak {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+
+.app-shell .dash-shop-results .shop-flight-sort-tabs {
+  display: block;
+  margin: 0 0 0.9rem;
+}
+
+.app-shell .dash-shop-results .shop-flight-sort-tabs-main {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.app-shell .dash-shop-results .shop-flight-sort-tab {
+  min-height: 6.4rem;
+  padding: 0.85rem 1rem 0.75rem;
+  align-content: center;
+}
+
+.app-shell .dash-shop-results .shop-flight-sort-tab:not(.on) {
+  background: #fff;
+  border-color: var(--calm-line);
+  box-shadow: 0 8px 22px rgba(15, 51, 64, 0.1);
+}
+
+.app-shell .dash-shop-results .shop-flight-sort-tab-price {
+  font-size: 1.35rem;
+}
+
+.app-shell .dash-shop-results .shop-flight-sort-tab-why {
+  max-width: none;
+}
+
+.app-shell .dash-shop-results .shop-flight-results-count {
+  margin: 0 0 0.7rem;
+  color: var(--calm-muted);
+  font-weight: 600;
+}
+
+.app-shell .dash-shop-results .shop-flight-results-layout {
+  grid-template-columns: minmax(240px, 272px) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.app-shell .dash-shop-results .shop-flight-filters-panel {
+  border-color: var(--calm-line);
+  box-shadow: 0 8px 22px rgba(15, 51, 64, 0.1);
+}
+
+.app-shell .dash-shop-results .shop-ticket-list {
+  gap: 1.15rem;
+}
+
+.app-shell .dash-shop-results .shop-ticket-card-v2.shop-ticket-card-bp {
+  grid-template-columns: minmax(0, 1fr) 15rem;
+  border-color: var(--calm-line);
+  box-shadow: 0 10px 26px rgba(15, 51, 64, 0.14);
+}
+
+.app-shell .dash-shop-results .shop-ticket-card-v2.shop-ticket-card-bp::before,
+.app-shell .dash-shop-results .shop-ticket-card-v2.shop-ticket-card-bp::after {
+  left: 15rem;
+  background: var(--calm-paper);
+}
+
+html[dir="ltr"] .app-shell .dash-shop-results .shop-ticket-card-v2.shop-ticket-card-bp::before,
+html[dir="ltr"] .app-shell .dash-shop-results .shop-ticket-card-v2.shop-ticket-card-bp::after {
+  left: auto;
+  right: 15rem;
+}
+
+.app-shell .dash-shop-results .shop-ticket-card-v2.shop-ticket-card-bp > .shop-ticket-body-v2 {
+  padding: 1rem 1.15rem 1.05rem 1.25rem;
+}
+
+html[dir="ltr"] .app-shell .dash-shop-results .shop-ticket-card-v2.shop-ticket-card-bp > .shop-ticket-body-v2 {
+  padding: 1rem 1.25rem 1.05rem 1.15rem;
+}
+
+.app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-leg-v2 {
+  padding: 1rem 1rem 1.1rem;
+}
+
+.app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-airline-logo img,
+.app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-airline-logo .shop-ticket-logo-fallback {
+  width: 72px;
+  height: 72px;
+}
+
+.app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-airline-text strong {
+  font-size: 1.12rem;
+}
+
+.app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-clock {
+  font-size: 1.85rem;
+}
+
+.app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-iata {
+  font-size: 0.98rem;
+  max-width: 14rem;
+}
+
+.app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-day,
+.app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-meta-duration {
+  font-size: 0.88rem;
+}
+
+.app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-price-block {
+  padding: 1.15rem 0.8rem 1rem;
+}
+
+.app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-side-v2 .shop-ticket-price {
+  font-size: 1.75rem;
+}
+
+.app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-stub-totals span {
+  font-size: 0.8rem;
+}
+
+.app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-side-v2 .shop-ticket-details-btn {
+  min-height: 2.7rem;
+  font-size: 0.95rem;
+}
+
+@media (max-width: 1100px) {
+  .app-shell .dash-shop-results .shop-flight-sort-tabs-main {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .app-shell .dash-shop-results .shop-flight-sort-tabs {
+    display: block !important;
+    overflow: visible;
+  }
+
+  .app-shell .dash-shop-results .shop-flight-sort-tabs-main {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.4rem;
+    width: 100%;
+    overflow: visible;
+  }
+
+  .app-shell .dash-shop-results .shop-flight-sort-tab {
+    min-height: 0;
+    padding: 0.55rem 0.35rem 0.5rem;
+  }
+
+  .app-shell .dash-shop-results .shop-flight-sort-tab-why {
+    display: none;
+  }
+
+  .app-shell .dash-shop-results .shop-flight-sort-tab-price {
+    font-size: 0.92rem;
+  }
+
+  .app-shell .dash-shop-results .shop-flight-sort-tab-meta {
+    font-size: 0.68rem;
+  }
+
+  .app-shell .dash-shop-results .shop-flight-results-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .app-shell .dash-shop-results .shop-ticket-card-v2.shop-ticket-card-bp {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "badges"
+      "body"
+      "side";
+  }
+
+  .app-shell .dash-shop-results .shop-ticket-card-v2.shop-ticket-card-bp::before,
+  .app-shell .dash-shop-results .shop-ticket-card-v2.shop-ticket-card-bp::after {
+    display: none;
+  }
+
+  .app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-clock {
+    font-size: 1.45rem;
+  }
+
+  .app-shell .dash-shop-results .shop-ticket-card-bp .shop-ticket-side-v2 .shop-ticket-price {
+    font-size: 1.45rem;
+  }
+}

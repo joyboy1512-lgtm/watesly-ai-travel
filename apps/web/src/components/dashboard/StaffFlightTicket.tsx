@@ -73,8 +73,24 @@ function carrier(facts: StaffFlightFacts, leg: LegKind, lang: Lang) {
 function Plane() {
   return (
     <svg className="staff-ticket-plane" viewBox="0 0 24 24" aria-hidden>
-      <path d="M21 11.5 3 5.5v4.2l10.2 1.8L3 13.3v4.2l18-6z" fill="currentColor" />
+      <path
+        d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"
+        fill="currentColor"
+      />
     </svg>
+  );
+}
+
+function AirlineName({ name }: { name: string }) {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length < 3) return <strong>{name}</strong>;
+  const tail = words[words.length - 1];
+  return (
+    <strong>
+      {words.slice(0, -1).join(" ")}
+      <br />
+      {tail}
+    </strong>
   );
 }
 
@@ -136,7 +152,7 @@ function LegGrid({
   const first = segs[0];
   const last = segs[segs.length - 1];
   const air = carrier(facts, leg, lang);
-  const logo = airlineLogo(air.code, 64);
+  const logo = airlineLogo(air.code, 128);
   const depart = leg === "return" ? facts.returnDepartAt : facts.departAt;
   const arrive = leg === "return" ? facts.returnArriveAt : facts.arriveAt;
   const mins = leg === "return" ? facts.returnDurationMinutes : facts.durationMinutes;
@@ -149,7 +165,7 @@ function LegGrid({
         {logo ? <img src={logo} alt="" /> : <span className="staff-ticket-mark">{air.code || "—"}</span>}
       </div>
       <div className="staff-ticket-air">
-        <strong>{air.name}</strong>
+        <AirlineName name={air.name} />
         <span>{air.number || (en ? "Flight number not sent" : "رقم الرحلة غير مرسل")}</span>
       </div>
       <div className="staff-ticket-time">

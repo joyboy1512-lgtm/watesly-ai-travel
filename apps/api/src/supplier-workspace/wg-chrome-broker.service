@@ -1,6 +1,8 @@
 [Unit]
 Description=WeekendGate supplier Chrome broker
 After=network.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
 
 [Service]
 User=wgchrome
@@ -15,8 +17,6 @@ Environment=CHROME_PATH=/usr/bin/google-chrome
 Environment=SUPPLIER_FIXTURE_ORIGIN=http://127.0.0.1:41731
 Restart=on-failure
 RestartSec=5
-StartLimitIntervalSec=300
-StartLimitBurst=5
 MemoryMax=768M
 CPUQuota=50%
 TasksMax=256

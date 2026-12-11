@@ -432,11 +432,13 @@ export default function SupplierWorkspacePage() {
                       setCursorTick((value) => value + 1);
                       if (!points?.length) return;
                       const end = screenPoint(event);
+                      const first = points[0];
+                      if (!first) return;
                       const steps = points.length < 2
                         ? [{ type: "click", x: end.x, y: end.y }]
                         : [
-                          { type: "down", ...points[0] },
-                          ...points.slice(1, 78).map((point) => ({ type: "move", ...point })),
+                          { type: "down", x: first.x, y: first.y },
+                          ...points.slice(1, 78).map((point) => ({ type: "move", x: point.x, y: point.y })),
                           { type: "up", x: end.x, y: end.y },
                         ];
                       void sendInput(open.id, { steps });

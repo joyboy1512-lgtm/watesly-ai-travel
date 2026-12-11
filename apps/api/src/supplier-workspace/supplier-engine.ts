@@ -10,6 +10,7 @@ import {
   assertOperation,
   assertRedirect,
   assertSupplierUrl,
+  tidySupplierUrl,
   buildHandoff,
   describeSource,
   extractFlights,
@@ -144,7 +145,7 @@ export class SupplierEngine {
   }
 
   create(organizationId: string, input: { name: string; loginUrl: string; kind: "hotel" | "flight"; idleMinutes?: number }) {
-    const url = assertSupplierUrl(input.loginUrl, { resolve: this.opts.resolve, allowFixture: this.opts.allowFixture });
+    const url = assertSupplierUrl(tidySupplierUrl(input.loginUrl), { resolve: this.opts.resolve, allowFixture: this.opts.allowFixture });
     if (input.kind !== "hotel" && input.kind !== "flight") {
       throw new SupplierDenied("unknown_operation", "Kind must be hotel or flight.");
     }

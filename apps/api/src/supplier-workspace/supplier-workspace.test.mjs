@@ -12,6 +12,7 @@ import {
   acceptMailOtp,
   assertOperation,
   assertSupplierUrl,
+  tidySupplierUrl,
   acquireLock,
   buildHandoff,
   extractFlights,
@@ -353,6 +354,8 @@ test("the staff browser accepts only the exact fixture or a public https page", 
     assert.equal(navigationAllowed("https://user:pass@example.com/login"), null);
     assert.equal(navigationAllowed("https://10.1.1.1/login"), null);
     assert.equal(navigationAllowed("https://example.com/login")?.protocol, "https:");
+    assert.equal(tidySupplierUrl("https://https://portal.dida.com/"), "https://portal.dida.com/");
+    assert.throws(() => assertSupplierUrl("https://https"));
   } finally {
     if (previous == null) delete process.env.SUPPLIER_FIXTURE_ORIGIN;
     else process.env.SUPPLIER_FIXTURE_ORIGIN = previous;

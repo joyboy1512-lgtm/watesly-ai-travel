@@ -77,6 +77,10 @@ const BLOCKED_HOSTS = new Set([
   "0.0.0.0",
 ]);
 
+export function tidySupplierUrl(raw: string) {
+  return raw.trim().replace(/^(?:https?:\/\/)(?=https?:\/\/)/i, "");
+}
+
 export function assertSupplierUrl(
   raw: string,
   opts: { resolve?: (host: string) => string[]; allowFixture?: FixtureAllow } = {},
@@ -103,6 +107,9 @@ export function assertSupplierUrl(
   }
   if (!fixture && isPrivateIp(host)) {
     throw new SupplierDenied("ssrf", "Supplier address is not public.");
+  }
+  if (!fixture && !host.includes(".")) {
+    throw new SupplierDenied("ssrf", "Supplier address must be a public site.");
   }
   if (!fixture && opts.resolve) {
     for (const ip of opts.resolve(host)) {

@@ -127,6 +127,12 @@ export default function SupplierWorkspacePage() {
   const drag = useRef<Array<{ x: number; y: number }> | null>(null);
   const cursor = useRef<{ x: number; y: number } | null>(null);
   const [, setCursorTick] = useState(0);
+  const chain = useRef(Promise.resolve());
+  const pending = useRef<Array<{ type: string; x: number; y: number }>>([]);
+  const flushTimer = useRef(0);
+  const liveShot = useRef(0);
+  const painting = useRef(false);
+  const frameQueued = useRef(false);
 
   async function load() {
     const [rows, info] = await Promise.all([
@@ -145,6 +151,7 @@ export default function SupplierWorkspacePage() {
     if (!openId || busy) return;
     let stop = false;
     async function pull() {
+      if (painting.current) return;
       try {
         const next = await apiFetch<Frame>(`/supplier-workspace/accounts/${openId}/frame`, { timeoutMs: 30000 });
         if (!stop) setFrame((prev) => (next.image ? next : { ...next, image: prev?.image ?? null }));
@@ -255,6 +262,44 @@ export default function SupplierWorkspacePage() {
     } finally {
       if (!quiet) setBusy("");
     }
+  }
+
+  function enqueue(accountId: string, event: { type?: string; x?: number; y?: number; deltaX?: number; deltaY?: number; text?: string; key?: string; shot?: boolean; steps?: Array<{ type: string; x: number; y: number }> }) {
+    chain.current = chain.current.then(() => sendInput(accountId, event, true)).catch(() => undefined);
+  }
+
+  function queueFrame(accountId: string) {
+    if (frameQueued.current) return;
+    frameQueued.current = true;
+    chain.current = chain.current.then(async () => {
+      frameQueued.current = false;
+      try {
+        const next = await apiFetch<Frame>(`/supplier-workspace/accounts/${accountId}/frame`, { timeoutMs: 20000 });
+        if (next.image) setFrame((prev) => (next.image ? next : { ...next, image: prev?.image ?? null }));
+      } catch {
+        /* keep the last picture while the next one is late */
+      }
+    }).catch(() => undefined);
+  }
+
+  function flushSteps(accountId: string, shot: boolean) {
+    if (!pending.current.length) {
+      if (shot) queueFrame(accountId);
+      return;
+    }
+    while (pending.current.length) {
+      const last = pending.current.length <= 78;
+      const steps = pending.current.splice(0, 78);
+      enqueue(accountId, { steps, shot: shot && last });
+    }
+  }
+
+  function scheduleFlush(accountId: string) {
+    if (flushTimer.current) return;
+    flushTimer.current = window.setTimeout(() => {
+      flushTimer.current = 0;
+      flushSteps(accountId, false);
+    }, 40);
   }
 
   function screenPoint(event: MouseEvent<HTMLImageElement>) {
@@ -399,9 +444,9 @@ export default function SupplierWorkspacePage() {
                 tabIndex={0}
                 onKeyDown={(event) => {
                   event.preventDefault();
-                  if (event.key.length === 1) void sendInput(open.id, { type: "text", text: event.key });
+                  if (event.key.length === 1) enqueue(open.id, { type: "text", text: event.key, shot: true });
                   else if (["Enter", "Tab", "Backspace", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Delete"].includes(event.key)) {
-                    void sendInput(open.id, { type: "key", key: event.key });
+                    enqueue(open.id, { type: "key", key: event.key, shot: true });
                   }
                 }}
               >
@@ -412,44 +457,67 @@ export default function SupplierWorkspacePage() {
                     src={`data:image/jpeg;base64,${frame.image}`}
                     onPointerDown={(event) => {
                       event.currentTarget.setPointerCapture(event.pointerId);
-                      event.currentTarget.parentElement?.focus();
+                      const screen = event.currentTarget.closest(".supplier-screen");
+                      if (screen instanceof HTMLElement) screen.focus();
                       const point = screenPoint(event);
+                      painting.current = true;
                       drag.current = [point];
+                      pending.current.push({ type: "down", x: point.x, y: point.y });
+                      flushSteps(open.id, false);
                       cursor.current = { x: event.nativeEvent.offsetX, y: event.nativeEvent.offsetY };
                       setCursorTick((value) => value + 1);
+                      if (!liveShot.current) {
+                        liveShot.current = window.setInterval(() => {
+                          flushSteps(open.id, false);
+                          queueFrame(open.id);
+                        }, 320);
+                      }
                     }}
                     onPointerMove={(event) => {
                       if (!drag.current) return;
                       const point = screenPoint(event);
                       const last = drag.current[drag.current.length - 1];
-                      if (last && Math.hypot(point.x - last.x, point.y - last.y) >= 3) drag.current.push(point);
+                      if (last && Math.hypot(point.x - last.x, point.y - last.y) >= 3) {
+                        drag.current.push(point);
+                        pending.current.push({ type: "move", x: point.x, y: point.y });
+                        scheduleFlush(open.id);
+                      }
                       cursor.current = { x: event.nativeEvent.offsetX, y: event.nativeEvent.offsetY };
                       setCursorTick((value) => value + 1);
                     }}
                     onPointerUp={(event) => {
-                      const points = drag.current;
-                      drag.current = null;
-                      setCursorTick((value) => value + 1);
-                      if (!points?.length) return;
+                      if (!drag.current) return;
                       const end = screenPoint(event);
-                      const first = points[0];
-                      if (!first) return;
-                      const steps = points.length < 2
-                        ? [{ type: "click", x: end.x, y: end.y }]
-                        : [
-                          { type: "down", x: first.x, y: first.y },
-                          ...points.slice(1, 78).map((point) => ({ type: "move", x: point.x, y: point.y })),
-                          { type: "up", x: end.x, y: end.y },
-                        ];
-                      void sendInput(open.id, { steps });
+                      pending.current.push({ type: "up", x: end.x, y: end.y });
+                      drag.current = null;
+                      painting.current = false;
+                      if (flushTimer.current) {
+                        window.clearTimeout(flushTimer.current);
+                        flushTimer.current = 0;
+                      }
+                      if (liveShot.current) {
+                        window.clearInterval(liveShot.current);
+                        liveShot.current = 0;
+                      }
+                      setCursorTick((value) => value + 1);
+                      flushSteps(open.id, true);
+                    }}
+                    onPointerCancel={() => {
+                      drag.current = null;
+                      painting.current = false;
+                      pending.current = [];
+                      if (liveShot.current) {
+                        window.clearInterval(liveShot.current);
+                        liveShot.current = 0;
+                      }
                     }}
                     onWheel={(event) => {
                       event.preventDefault();
                       const now = Date.now();
-                      if (now - wheelAt.current < 90) return;
+                      if (now - wheelAt.current < 140) return;
                       wheelAt.current = now;
                       const point = screenPoint(event);
-                      void sendInput(open.id, { type: "wheel", x: point.x, y: point.y, deltaX: event.deltaX, deltaY: event.deltaY });
+                      enqueue(open.id, { type: "wheel", x: point.x, y: point.y, deltaX: event.deltaX, deltaY: event.deltaY, shot: true });
                     }}
                   />
                   {drag.current && cursor.current ? <i className="supplier-cursor" style={{ left: cursor.current.x, top: cursor.current.y }} /> : null}
@@ -472,7 +540,7 @@ export default function SupplierWorkspacePage() {
                   const text = draft;
                   if (!text) return;
                   setDraft("");
-                  void sendInput(open.id, { type: "text", text });
+                  enqueue(open.id, { type: "text", text, shot: true });
                 }}
               >
                 <input
@@ -483,7 +551,7 @@ export default function SupplierWorkspacePage() {
                 />
                 <button type="submit">إرسال</button>
               </form>
-              <p className="supplier-note">اسحب داخل الصورة للتحقق والتمرير. الصورة تتحدث عند إفلات الزر. الكتابة لا تُحفظ في السجلات، والحجز والدفع مرفوضان على الخادم.</p>
+              <p className="supplier-note">اسحب داخل الصورة. المؤشر يتحرك مباشرة والصورة تتبع السحب. الكتابة لا تُحفظ في السجلات، والحجز والدفع مرفوضان على الخادم.</p>
               <div className="supplier-actions">
                 <button type="button" onClick={() => void act("take_control", open.id)}>استلام الموظف</button>
                 <button type="button" onClick={() => { held.current = null; void act("release_control", open.id); }}>إعادة التحكم</button>

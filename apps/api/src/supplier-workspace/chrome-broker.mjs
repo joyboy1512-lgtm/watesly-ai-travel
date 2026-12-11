@@ -303,9 +303,12 @@ class ChromeSession {
     await this.ensure();
     const steps = Array.isArray(event.steps) ? event.steps.slice(0, 80) : [event];
     if (steps.length === 0) throw new Error("bad_input");
-    for (const step of steps) await this.applyStep(step);
+    for (let index = 0; index < steps.length; index += 1) {
+      await this.applyStep(steps[index]);
+      if (steps.length > 3 && steps[index]?.type === "move") await new Promise((resolve) => setTimeout(resolve, 8));
+    }
     if (event.shot === false) return { image: null, path: this.path, sensitive: false };
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    await new Promise((resolve) => setTimeout(resolve, 30));
     const hrefMsg = await this.send("Runtime.evaluate", { expression: "location.href", returnByValue: true }, this.sessionId);
     const href = hrefMsg.result?.result?.value || "";
     if (href && href === this.lastHref) {
@@ -326,7 +329,7 @@ class ChromeSession {
   }
 
   async capture() {
-    const shot = await this.send("Page.captureScreenshot", { format: "jpeg", quality: 62, optimizeForSpeed: true }, this.sessionId);
+    const shot = await this.send("Page.captureScreenshot", { format: "jpeg", quality: 46, optimizeForSpeed: true }, this.sessionId);
     return shot.result?.data || null;
   }
 

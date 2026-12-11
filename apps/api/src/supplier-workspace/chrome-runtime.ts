@@ -106,7 +106,7 @@ export class ChromeSupplierRuntime {
       : { available: false, reason: "chrome_not_installed", sandbox: true, publicPort: false };
   }
 
-  async input(organizationId: string, accountId: string, event: { type?: string; x?: number; y?: number; deltaY?: number; text?: string; key?: string }) {
+  async input(organizationId: string, accountId: string, event: { type?: string; x?: number; y?: number; deltaX?: number; deltaY?: number; text?: string; key?: string; shot?: boolean; steps?: Array<{ type?: string; x?: number; y?: number; deltaX?: number; deltaY?: number; text?: string; key?: string }> }) {
     if (!this.socketPath) return { image: null as string | null, path: "", sensitive: false, error: "broker_down" };
     const reply = await brokerCall(this.socketPath, {
       op: "input",
@@ -115,9 +115,12 @@ export class ChromeSupplierRuntime {
       type: event.type,
       x: event.x,
       y: event.y,
+      deltaX: event.deltaX,
       deltaY: event.deltaY,
       text: event.text,
       key: event.key,
+      shot: event.shot,
+      steps: event.steps,
     });
     return {
       image: reply.image || null,

@@ -108,7 +108,7 @@ export class SupplierWorkspaceService implements OnModuleInit {
     organizationId: string,
     accountId: string,
     holder: string,
-    event: { type?: string; x?: number; y?: number; deltaY?: number; text?: string; key?: string },
+    event: { type?: string; x?: number; y?: number; deltaX?: number; deltaY?: number; text?: string; key?: string; shot?: boolean; steps?: Array<{ type?: string; x?: number; y?: number; deltaX?: number; deltaY?: number; text?: string; key?: string }> },
   ) {
     await this.reloadOrg(organizationId);
     const account = this.engine.get(organizationId, accountId);
@@ -116,13 +116,20 @@ export class SupplierWorkspaceService implements OnModuleInit {
     if (!lock || lock.kind !== "staff" || lock.holder !== holder) {
       throw new SupplierDenied("lock_busy", "Take control before using the supplier browser.");
     }
+    const allowed = new Set(["click", "down", "move", "up", "wheel", "text", "key"]);
+    const clean = (step: { type?: string; x?: number; y?: number; deltaX?: number; deltaY?: number; text?: string; key?: string }) => ({
+      type: allowed.has(step.type || "") ? step.type : "click",
+      x: step.x,
+      y: step.y,
+      deltaX: step.deltaX,
+      deltaY: step.deltaY,
+      text: step.type === "text" && typeof step.text === "string" ? step.text.slice(0, 200) : undefined,
+      key: step.type === "key" && typeof step.key === "string" ? step.key.slice(0, 32) : undefined,
+    });
     const shot = await this.chrome.input(organizationId, accountId, {
-      type: event.type === "text" || event.type === "key" || event.type === "wheel" ? event.type : "click",
-      x: event.x,
-      y: event.y,
-      deltaY: event.deltaY,
-      text: typeof event.text === "string" ? event.text.slice(0, 200) : undefined,
-      key: typeof event.key === "string" ? event.key.slice(0, 32) : undefined,
+      ...clean(event),
+      shot: event.shot,
+      steps: Array.isArray(event.steps) ? event.steps.slice(0, 80).map(clean) : undefined,
     });
     return {
       path: shot.path,

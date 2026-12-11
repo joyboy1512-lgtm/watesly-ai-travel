@@ -30,7 +30,7 @@ export class SupplierWorkspaceController {
   async input(
     @CurrentUser() user: AuthUser,
     @Param("id") id: string,
-    @Body() body: { type?: string; x?: number; y?: number; deltaY?: number; text?: string; key?: string },
+    @Body() body: { type?: string; x?: number; y?: number; deltaX?: number; deltaY?: number; text?: string; key?: string; shot?: boolean; steps?: Array<{ type?: string; x?: number; y?: number }> },
   ) {
     try {
       const frame = await this.desk.input(user.organizationId, id, user.userId, body);
@@ -40,7 +40,7 @@ export class SupplierWorkspaceController {
         action: "supplier.browser.input",
         entityType: "SupplierBrowserAccount",
         entityId: id,
-        after: { type: body.type === "text" ? "text" : body.type || "click" },
+        after: { type: Array.isArray(body.steps) ? "drag" : body.type === "text" ? "text" : body.type || "click" },
       });
       return frame;
     } catch (err) {

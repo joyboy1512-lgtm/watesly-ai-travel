@@ -118,6 +118,7 @@ class ChromeSession {
     this.restarts = 0;
     this.path = "";
     this.lastUrl = "";
+    this.lastHref = "";
     this.tail = Promise.resolve();
   }
 
@@ -202,6 +203,7 @@ class ChromeSession {
     const shot = await this.capture();
     this.path = new URL(url).pathname;
     this.lastUrl = url;
+    this.lastHref = url;
     this.restarts = 0;
     return { html, image: shot, path: this.path, sensitive: this.path === "/login" || this.path === "/otp" };
   }
@@ -219,37 +221,63 @@ class ChromeSession {
     return { image: shot, path: this.path, sensitive: this.path === "/login" || this.path === "/otp" };
   }
 
-  async input(event) {
-    this.lastUsed = Date.now();
-    await this.ensure();
-    if (event.type === "click" || event.type === "wheel") {
-      const x = Math.max(0, Math.min(1100, Number(event.x)));
-      const y = Math.max(0, Math.min(740, Number(event.y)));
-      if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error("bad_input");
-      if (event.type === "wheel") {
-        const deltaY = Math.max(-400, Math.min(400, Number(event.deltaY) || 0));
-        await this.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY }, this.sessionId);
-      } else {
-        await this.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 }, this.sessionId);
-        await this.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 }, this.sessionId);
-      }
-    } else if (event.type === "text") {
+  async applyStep(event) {
+    const x = Math.max(0, Math.min(4000, Number(event.x) || 0));
+    const y = Math.max(0, Math.min(4000, Number(event.y) || 0));
+    if (event.type === "down") {
+      await this.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", buttons: 1, clickCount: 1 }, this.sessionId);
+      return;
+    }
+    if (event.type === "move") {
+      await this.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, button: "left", buttons: 1 }, this.sessionId);
+      return;
+    }
+    if (event.type === "up") {
+      await this.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", buttons: 0, clickCount: 1 }, this.sessionId);
+      return;
+    }
+    if (event.type === "click") {
+      await this.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", buttons: 1, clickCount: 1 }, this.sessionId);
+      await this.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", buttons: 0, clickCount: 1 }, this.sessionId);
+      return;
+    }
+    if (event.type === "wheel") {
+      const deltaX = Math.max(-800, Math.min(800, Number(event.deltaX) || 0));
+      const deltaY = Math.max(-800, Math.min(800, Number(event.deltaY) || 0));
+      await this.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX, deltaY }, this.sessionId);
+      return;
+    }
+    if (event.type === "text") {
       const text = String(event.text || "").slice(0, 200);
       if (!text) throw new Error("bad_input");
       await this.send("Input.insertText", { text }, this.sessionId);
-    } else if (event.type === "key") {
+      return;
+    }
+    if (event.type === "key") {
       const key = String(event.key || "").slice(0, 32);
       if (!["Enter", "Tab", "Backspace", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Delete"].includes(key)) {
         throw new Error("bad_input");
       }
       await this.send("Input.dispatchKeyEvent", { type: "keyDown", key }, this.sessionId);
       await this.send("Input.dispatchKeyEvent", { type: "keyUp", key }, this.sessionId);
-    } else {
-      throw new Error("bad_input");
+      return;
     }
-    await new Promise((resolve) => setTimeout(resolve, 180));
+    throw new Error("bad_input");
+  }
+
+  async input(event) {
+    this.lastUsed = Date.now();
+    await this.ensure();
+    const steps = Array.isArray(event.steps) ? event.steps.slice(0, 80) : [event];
+    if (steps.length === 0) throw new Error("bad_input");
+    for (const step of steps) await this.applyStep(step);
+    if (event.shot === false) return { image: null, path: this.path, sensitive: false };
+    await new Promise((resolve) => setTimeout(resolve, 40));
     const hrefMsg = await this.send("Runtime.evaluate", { expression: "location.href", returnByValue: true }, this.sessionId);
     const href = hrefMsg.result?.result?.value || "";
+    if (href && href === this.lastHref) {
+      return { image: await this.capture(), path: this.path, sensitive: this.path === "/login" || this.path === "/otp" };
+    }
     const allowed = await navigationAllowedResolved(href);
     if (!allowed) {
       if (this.lastUrl) {
@@ -258,13 +286,14 @@ class ChromeSession {
       }
       return { image: await this.capture(), path: this.path, sensitive: true, error: "url_refused" };
     }
+    this.lastHref = href;
     this.lastUrl = href;
     this.path = allowed.pathname;
     return { image: await this.capture(), path: this.path, sensitive: this.path === "/login" || this.path === "/otp" };
   }
 
   async capture() {
-    const shot = await this.send("Page.captureScreenshot", { format: "png" }, this.sessionId);
+    const shot = await this.send("Page.captureScreenshot", { format: "jpeg", quality: 55 }, this.sessionId);
     return shot.result?.data || null;
   }
 
@@ -321,7 +350,17 @@ async function handle(request) {
       return { ok: true, ...page };
     }
     if (request.op === "input") {
-      const page = await row.enqueue(() => row.input({ type: request.type, x: request.x, y: request.y, deltaY: request.deltaY, text: request.text, key: request.key }));
+      const page = await row.enqueue(() => row.input({
+        type: request.type,
+        x: request.x,
+        y: request.y,
+        deltaX: request.deltaX,
+        deltaY: request.deltaY,
+        text: request.text,
+        key: request.key,
+        shot: request.shot,
+        steps: request.steps,
+      }));
       return { ok: !page.error, ...page };
     }
     if (request.op === "close") {

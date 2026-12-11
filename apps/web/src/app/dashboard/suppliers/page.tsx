@@ -123,6 +123,10 @@ export default function SupplierWorkspacePage() {
   const [draft, setDraft] = useState("");
   const formOnce = useRef(false);
   const wheelAt = useRef(0);
+  const held = useRef<string | null>(null);
+  const drag = useRef<Array<{ x: number; y: number }> | null>(null);
+  const cursor = useRef<{ x: number; y: number } | null>(null);
+  const [, setCursorTick] = useState(0);
 
   async function load() {
     const [rows, info] = await Promise.all([
@@ -226,28 +230,30 @@ export default function SupplierWorkspacePage() {
     }
   }
 
-  async function sendInput(accountId: string, event: { type: string; x?: number; y?: number; deltaY?: number; text?: string; key?: string }) {
-    setBusy("input");
+  async function sendInput(accountId: string, event: { type?: string; x?: number; y?: number; deltaX?: number; deltaY?: number; text?: string; key?: string; shot?: boolean; steps?: Array<{ type: string; x: number; y: number; deltaX?: number; deltaY?: number }> }, quiet = false) {
+    if (!quiet) setBusy("input");
     setError("");
     try {
-      if (open?.lock !== "staff") {
+      if (held.current !== accountId) {
         await apiFetch("/supplier-workspace/run", {
           method: "POST",
           body: JSON.stringify({ operation: "take_control", accountId }),
+          timeoutMs: 20000,
         });
+        held.current = accountId;
       }
       const next = await apiFetch<Frame>(`/supplier-workspace/accounts/${accountId}/input`, {
         method: "POST",
         body: JSON.stringify(event),
-        timeoutMs: 30000,
+        timeoutMs: 20000,
       });
-      setFrame((prev) => (next.image ? next : { ...next, image: prev?.image ?? null }));
-      setDraft("");
-      await load();
+      if (next.image || !quiet) setFrame((prev) => (next.image ? next : { ...next, image: prev?.image ?? null }));
+      if (event.text) setDraft("");
     } catch (err) {
+      held.current = null;
       setError(err instanceof Error ? err.message : "تعذر التحكم بالمتصفح");
     } finally {
-      setBusy("");
+      if (!quiet) setBusy("");
     }
   }
 
@@ -400,22 +406,52 @@ export default function SupplierWorkspacePage() {
                 }}
               >
                 {frame?.image ? (
+                  <div className="supplier-view">
                   <img
                     alt="متصفح المورد"
-                    src={`data:image/png;base64,${frame.image}`}
-                    onClick={(event) => {
+                    src={`data:image/jpeg;base64,${frame.image}`}
+                    onPointerDown={(event) => {
+                      event.currentTarget.setPointerCapture(event.pointerId);
                       event.currentTarget.parentElement?.focus();
                       const point = screenPoint(event);
-                      void sendInput(open.id, { type: "click", x: point.x, y: point.y });
+                      drag.current = [point];
+                      cursor.current = { x: event.nativeEvent.offsetX, y: event.nativeEvent.offsetY };
+                      setCursorTick((value) => value + 1);
+                    }}
+                    onPointerMove={(event) => {
+                      if (!drag.current) return;
+                      const point = screenPoint(event);
+                      const last = drag.current[drag.current.length - 1];
+                      if (Math.hypot(point.x - last.x, point.y - last.y) >= 3) drag.current.push(point);
+                      cursor.current = { x: event.nativeEvent.offsetX, y: event.nativeEvent.offsetY };
+                      setCursorTick((value) => value + 1);
+                    }}
+                    onPointerUp={(event) => {
+                      const points = drag.current;
+                      drag.current = null;
+                      setCursorTick((value) => value + 1);
+                      if (!points?.length) return;
+                      const end = screenPoint(event);
+                      const steps = points.length < 2
+                        ? [{ type: "click", x: end.x, y: end.y }]
+                        : [
+                          { type: "down", ...points[0] },
+                          ...points.slice(1, 78).map((point) => ({ type: "move", ...point })),
+                          { type: "up", x: end.x, y: end.y },
+                        ];
+                      void sendInput(open.id, { steps });
                     }}
                     onWheel={(event) => {
+                      event.preventDefault();
                       const now = Date.now();
-                      if (now - wheelAt.current < 450) return;
+                      if (now - wheelAt.current < 90) return;
                       wheelAt.current = now;
                       const point = screenPoint(event);
-                      void sendInput(open.id, { type: "wheel", x: point.x, y: point.y, deltaY: event.deltaY });
+                      void sendInput(open.id, { type: "wheel", x: point.x, y: point.y, deltaX: event.deltaX, deltaY: event.deltaY });
                     }}
                   />
+                  {drag.current && cursor.current ? <i className="supplier-cursor" style={{ left: cursor.current.x, top: cursor.current.y }} /> : null}
+                  </div>
                 ) : (
                   <span>المتصفح لم يفتح صفحة بعد. اضغط فتح المتصفح، ثم انقر الصورة لتسجيل الدخول.</span>
                 )}
@@ -445,10 +481,10 @@ export default function SupplierWorkspacePage() {
                 />
                 <button type="submit">إرسال</button>
               </form>
-              <p className="supplier-note">النقر والكتابة يصلان إلى Chrome على الخادم بحسابك فقط. لا يُحفظ النص في السجلات. الحجز والإصدار والدفع مرفوضة على الخادم.</p>
+              <p className="supplier-note">اسحب داخل الصورة للتحقق والتمرير. الصورة تتحدث عند إفلات الزر. الكتابة لا تُحفظ في السجلات، والحجز والدفع مرفوضان على الخادم.</p>
               <div className="supplier-actions">
                 <button type="button" onClick={() => void act("take_control", open.id)}>استلام الموظف</button>
-                <button type="button" onClick={() => void act("release_control", open.id)}>إعادة التحكم</button>
+                <button type="button" onClick={() => { held.current = null; void act("release_control", open.id); }}>إعادة التحكم</button>
                 <button type="button" onClick={() => void act("complete_otp", open.id)}>أكملت التحقق</button>
                 {open.profileKey === "local-fixture" ? (
                   <>

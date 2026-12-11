@@ -138,11 +138,11 @@ export default function SupplierWorkspacePage() {
   }, []);
 
   useEffect(() => {
-    if (!openId) return;
+    if (!openId || busy) return;
     let stop = false;
     async function pull() {
       try {
-        const next = await apiFetch<Frame>(`/supplier-workspace/accounts/${openId}/frame`);
+        const next = await apiFetch<Frame>(`/supplier-workspace/accounts/${openId}/frame`, { timeoutMs: 30000 });
         if (!stop) setFrame((prev) => (next.image ? next : { ...next, image: prev?.image ?? null }));
       } catch {
         if (!stop) setFrame(null);
@@ -154,7 +154,7 @@ export default function SupplierWorkspacePage() {
       stop = true;
       window.clearInterval(timer);
     };
-  }, [openId]);
+  }, [openId, busy]);
 
   const visible = useMemo(() => {
     const query = q.trim().toLowerCase();
@@ -185,6 +185,7 @@ export default function SupplierWorkspacePage() {
       const result = await apiFetch<SearchRun | { account?: Account; runs?: SearchRun[] } | SearchRun[]>("/supplier-workspace/run", {
         method: "POST",
         body: JSON.stringify({ operation, accountId, ...extra }),
+        timeoutMs: 45000,
       });
       if (operation === "read_results" && Array.isArray(result)) setRuns(result as SearchRun[]);
       if (result && typeof result === "object" && "results" in result) setRuns([result as SearchRun]);
@@ -238,6 +239,7 @@ export default function SupplierWorkspacePage() {
       const next = await apiFetch<Frame>(`/supplier-workspace/accounts/${accountId}/input`, {
         method: "POST",
         body: JSON.stringify(event),
+        timeoutMs: 30000,
       });
       setFrame((prev) => (next.image ? next : { ...next, image: prev?.image ?? null }));
       setDraft("");

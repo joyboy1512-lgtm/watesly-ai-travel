@@ -118,6 +118,13 @@ class ChromeSession {
     this.restarts = 0;
     this.path = "";
     this.lastUrl = "";
+    this.tail = Promise.resolve();
+  }
+
+  enqueue(work) {
+    const run = this.tail.then(work, work);
+    this.tail = run.then(() => undefined, () => undefined);
+    return run;
   }
 
   async ensure() {
@@ -306,15 +313,15 @@ async function handle(request) {
     if (request.op === "read") {
       const url = allowedUrl(request.url);
       if (!url) return { ok: false, error: "url_refused" };
-      const page = await row.read(url.toString());
+      const page = await row.enqueue(() => row.read(url.toString()));
       return { ok: true, ...page };
     }
     if (request.op === "shot") {
-      const page = await row.shot();
+      const page = await row.enqueue(() => row.shot());
       return { ok: true, ...page };
     }
     if (request.op === "input") {
-      const page = await row.input({ type: request.type, x: request.x, y: request.y, deltaY: request.deltaY, text: request.text, key: request.key });
+      const page = await row.enqueue(() => row.input({ type: request.type, x: request.x, y: request.y, deltaY: request.deltaY, text: request.text, key: request.key }));
       return { ok: !page.error, ...page };
     }
     if (request.op === "close") {

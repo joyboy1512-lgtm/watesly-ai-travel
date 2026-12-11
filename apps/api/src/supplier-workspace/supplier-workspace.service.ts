@@ -1,11 +1,12 @@
 import { Injectable, OnModuleInit } from "@nestjs/common";
 import { randomBytes } from "crypto";
-import { join } from "path";
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "fs";
+import { dirname, join } from "path";
 import { PrismaService } from "../prisma/prisma.service";
 import { ChromeSupplierRuntime } from "./chrome-runtime";
 import { SupplierEngine, type SupplierAccount } from "./supplier-engine";
 import { startFixture, type FixtureHandle } from "./fixture-server";
-import { MAIL_OTP_UNCONFIGURED, SupplierDenied } from "./supplier-policy";
+import { MAIL_OTP_UNCONFIGURED, SupplierDenied, type LockState } from "./supplier-policy";
 
 function sessionKey() {
   const raw = process.env.SUPPLIER_SESSION_KEY || "";
@@ -92,6 +93,7 @@ export class SupplierWorkspaceService implements OnModuleInit {
   }
 
   async frame(organizationId: string, accountId: string) {
+    await this.reloadOrg(organizationId);
     const account = this.engine.get(organizationId, accountId);
     const shot = await this.chrome.shot(organizationId, accountId);
     return {
@@ -109,7 +111,75 @@ export class SupplierWorkspaceService implements OnModuleInit {
     };
   }
 
+  private async reloadOrg(organizationId: string) {
+    const rows = await this.prisma.supplierBrowserAccount.findMany({ where: { organizationId } });
+    const runs = await this.prisma.supplierSearchRun.findMany({
+      where: { organizationId },
+      orderBy: { createdAt: "desc" },
+      take: 40,
+    });
+    this.engine.replaceOrg(
+      organizationId,
+      rows.map((row) => {
+        const account = this.toAccount(row);
+        account.lock = this.readLock(organizationId, row.id);
+        return account;
+      }),
+      runs.map((row) => ({
+        id: row.id,
+        organizationId: row.organizationId,
+        accountId: row.accountId,
+        conversationId: row.conversationId,
+        inquiryId: row.inquiryId,
+        kind: row.kind === "flight" ? "flight" as const : "hotel" as const,
+        status: row.status,
+        source: row.source,
+        live: false as const,
+        label: row.source === "local-test" ? "نتيجة اختبار محلية وليست سعراً حياً" : "لا يوجد مسار بحث معتمد لهذا المورد",
+        query: (row.query && typeof row.query === "object" ? row.query : {}) as Record<string, string>,
+        results: row.results,
+        extractedAt: (row.extractedAt || row.createdAt).toISOString(),
+        handoffId: row.handoffId,
+      })),
+    );
+  }
+
+  private lockPath(organizationId: string, accountId: string) {
+    return this.engine.sessionFile(organizationId, accountId).replace(/\.bin$/, ".lock.json");
+  }
+
+  private readLock(organizationId: string, accountId: string): LockState {
+    try {
+      const parsed = JSON.parse(readFileSync(this.lockPath(organizationId, accountId), "utf8")) as { kind?: string; holder?: string };
+      if (
+        parsed.holder &&
+        (parsed.kind === "staff" || parsed.kind === "agent" || parsed.kind === "timer" || parsed.kind === "form" || parsed.kind === "otp")
+      ) {
+        return { kind: parsed.kind, holder: parsed.holder };
+      }
+    } catch {
+      // No lock file means the session is free.
+    }
+    return null;
+  }
+
+  private writeLock(organizationId: string, accountId: string, lock: LockState) {
+    const file = this.lockPath(organizationId, accountId);
+    if (!lock) {
+      if (existsSync(file)) unlinkSync(file);
+      return;
+    }
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify({ kind: lock.kind, holder: lock.holder }));
+  }
+
   private async idleSweep() {
+    const orgs = await this.prisma.supplierBrowserAccount.findMany({
+      where: { status: "connected" },
+      select: { organizationId: true },
+      distinct: ["organizationId"],
+    });
+    for (const org of orgs) await this.reloadOrg(org.organizationId);
     const due = this.engine.idleDue(Date.now());
     for (const account of due) {
       try {
@@ -120,7 +190,8 @@ export class SupplierWorkspaceService implements OnModuleInit {
     }
   }
 
-  list(organizationId: string) {
+  async list(organizationId: string) {
+    await this.reloadOrg(organizationId);
     return this.engine.list(organizationId);
   }
 
@@ -137,8 +208,12 @@ export class SupplierWorkspaceService implements OnModuleInit {
     conversationId?: string | null;
     inquiryId?: string | null;
   }) {
+    await this.reloadOrg(organizationId);
     const result = await this.engine.run(organizationId, operation, input);
-    if (input.accountId) await this.persist(this.engine.get(organizationId, input.accountId));
+    if (input.accountId) {
+      await this.persist(this.engine.get(organizationId, input.accountId));
+      this.writeLock(organizationId, input.accountId, this.engine.lockState(organizationId, input.accountId));
+    }
     if (result && typeof result === "object" && "id" in result && "results" in result) {
       const run = result as { id: string; accountId: string; kind: string; status: string; source: string; live: boolean; query: object; results: unknown; extractedAt: string; conversationId: string | null; inquiryId: string | null };
       await this.prisma.supplierSearchRun.create({

@@ -444,6 +444,21 @@ export class SupplierEngine {
     return page;
   }
 
+  replaceOrg(organizationId: string, accounts: SupplierAccount[], runs: SearchRun[]) {
+    this.store.accounts = [
+      ...this.store.accounts.filter((account) => account.organizationId !== organizationId),
+      ...accounts,
+    ];
+    this.store.runs = [
+      ...this.store.runs.filter((run) => run.organizationId !== organizationId),
+      ...runs,
+    ];
+  }
+
+  lockState(organizationId: string, id: string) {
+    return this.must(organizationId, id).lock;
+  }
+
   idleDue(now: number) {
     return this.store.accounts.filter((account) => {
       if (account.status !== "connected" || account.lock) return false;

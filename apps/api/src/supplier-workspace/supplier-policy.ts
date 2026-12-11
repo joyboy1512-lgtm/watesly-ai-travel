@@ -78,7 +78,10 @@ const BLOCKED_HOSTS = new Set([
 ]);
 
 export function tidySupplierUrl(raw: string) {
-  return raw.trim().replace(/^(?:https?:\/\/)(?=https?:\/\/)/i, "");
+  return raw
+    .trim()
+    .replace(/^(?:https?:\/\/)(?=https?:\/\/)/i, "")
+    .replace(/^https?:\/\/https\/\//i, "https://");
 }
 
 export function assertSupplierUrl(

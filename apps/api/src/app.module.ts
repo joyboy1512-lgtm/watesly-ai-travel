@@ -25,6 +25,7 @@ import { TravelMetaModule } from "./travel-meta/travel-meta.module";
 import { AiModule } from "./ai/ai.module";
 import { AssistantModule } from "./assistant/assistant.module";
 import { ShopModule } from "./shop/shop.module";
+import { SupplierWorkspaceModule } from "./supplier-workspace/supplier-workspace.module";
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { ShopModule } from "./shop/shop.module";
     AiModule,
     AssistantModule,
     ShopModule,
+    SupplierWorkspaceModule,
     PipelineModule,
     WhatsappModule,
     ContactsModule,

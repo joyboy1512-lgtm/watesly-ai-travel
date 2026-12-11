@@ -106,6 +106,7 @@ const NAV = [
   { href: "/dashboard/quotes", label: "عروض الأسعار" },
   { href: "/dashboard/bookings", label: "الحجوزات" },
   { href: "/dashboard/providers", label: "مزودو السفر" },
+  { href: "/dashboard/suppliers", label: "مساحة الموردين" },
   { href: "/dashboard/currency", label: "العملة وسعر الصرف" },
   { href: "/dashboard/pricing", label: "قواعد التسعير" },
   { href: "/dashboard/whatsapp", label: "واتساب" },

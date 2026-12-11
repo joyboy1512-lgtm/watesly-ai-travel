@@ -49,6 +49,8 @@ model Organization {
   customerNotifications CustomerNotification[]
   cmsDeals             CmsDeal[]
   fxRates              OrganizationFxRate[]
+  supplierBrowserAccounts SupplierBrowserAccount[]
+  supplierSearchRuns   SupplierSearchRun[]
 
   @@index([status])
 }
@@ -915,4 +917,50 @@ model CmsDeal {
   @@unique([organizationId, slug])
   @@index([organizationId, active])
   @@index([destinationSlug])
+}
+
+/// Supplier browser account. Session cookies and OTP stay off this table.
+model SupplierBrowserAccount {
+  id               String    @id @default(uuid())
+  organizationId   String
+  name             String
+  kind             String
+  loginUrl         String
+  profileKey       String    @default("unregistered")
+  maskedLogin      String    @default("")
+  status           String    @default("unconfigured")
+  idleMinutes      Int       @default(10)
+  lastActivityAt   DateTime?
+  lastCheckAt      DateTime?
+  lastError        String?
+  sessionExpiresAt DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  searches     SupplierSearchRun[]
+
+  @@index([organizationId, status])
+}
+
+model SupplierSearchRun {
+  id             String    @id @default(uuid())
+  organizationId String
+  accountId      String
+  conversationId String?
+  inquiryId      String?
+  kind           String
+  status         String
+  source         String
+  live           Boolean   @default(false)
+  query          Json
+  results        Json
+  extractedAt    DateTime?
+  handoffId      String?
+  createdAt      DateTime  @default(now())
+
+  organization Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  account      SupplierBrowserAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, accountId, createdAt])
 }

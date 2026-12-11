@@ -422,7 +422,7 @@ export default function SupplierWorkspacePage() {
                       if (!drag.current) return;
                       const point = screenPoint(event);
                       const last = drag.current[drag.current.length - 1];
-                      if (Math.hypot(point.x - last.x, point.y - last.y) >= 3) drag.current.push(point);
+                      if (last && Math.hypot(point.x - last.x, point.y - last.y) >= 3) drag.current.push(point);
                       cursor.current = { x: event.nativeEvent.offsetX, y: event.nativeEvent.offsetY };
                       setCursorTick((value) => value + 1);
                     }}

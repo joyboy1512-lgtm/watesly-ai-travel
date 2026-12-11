@@ -58,7 +58,8 @@ export class SupplierWorkspaceService implements OnModuleInit {
     if (Number.isInteger(port) && port > 0 && port < 65536) {
       const origin = `http://127.0.0.1:${port}`;
       try {
-        this.fixture = await startFixture(port);
+        const stateFile = join(process.env.SUPPLIER_SESSION_DIR || "/var/www/weekendgate/var/supplier-sessions", "fixture-state");
+        this.fixture = await startFixture(port, stateFile);
       } catch {
         this.fixture = null;
       }

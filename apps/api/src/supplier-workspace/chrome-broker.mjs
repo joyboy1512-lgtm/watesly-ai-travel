@@ -73,6 +73,7 @@ class ChromeSession {
     this.lastUsed = Date.now();
     this.restarts = 0;
     this.path = "";
+    this.lastUrl = "";
   }
 
   async ensure() {
@@ -149,13 +150,18 @@ class ChromeSession {
     if (!html) throw new Error("chrome_empty");
     const shot = await this.capture();
     this.path = new URL(url).pathname;
+    this.lastUrl = url;
     this.restarts = 0;
     return { html, image: shot, path: this.path, sensitive: this.path === "/login" || this.path === "/otp" };
   }
 
   async shot() {
     this.lastUsed = Date.now();
-    if (!this.sessionId) throw new Error("not_open");
+    if (!this.sessionId) {
+      if (!this.lastUrl) throw new Error("not_open");
+      const page = await this.read(this.lastUrl);
+      return { image: page.image, path: page.path, sensitive: page.sensitive };
+    }
     const shot = await this.capture();
     const location = await this.send("Runtime.evaluate", { expression: "location.pathname", returnByValue: true }, this.sessionId);
     this.path = location.result?.result?.value || this.path;

@@ -1,5 +1,7 @@
+import { mkdirSync, readFileSync, writeFileSync } from "fs";
 import { createServer, type Server } from "http";
 import type { AddressInfo } from "net";
+import { dirname } from "path";
 
 export type FixtureHandle = {
   origin: string;
@@ -14,14 +16,30 @@ function page(session: string, account = "", body = "") {
   return `<!doctype html><html><body data-session="${session}" data-account="${account}">${body}</body></html>`;
 }
 
-export function startFixture(port = 0): Promise<FixtureHandle> {
+export function startFixture(port = 0, stateFile?: string): Promise<FixtureHandle> {
   let signed: "out" | "active" | "expired" = "out";
   const calls: FixtureHandle["calls"] = [];
+  const current = (): "out" | "active" | "expired" => {
+    if (!stateFile) return signed;
+    try {
+      const value = readFileSync(stateFile, "utf8").trim();
+      if (value === "active" || value === "expired" || value === "out") return value;
+    } catch {
+      // A missing file means the test supplier is signed out.
+    }
+    return "out";
+  };
+  const setState = (next: "out" | "active" | "expired") => {
+    signed = next;
+    if (!stateFile) return;
+    mkdirSync(dirname(stateFile), { recursive: true });
+    writeFileSync(stateFile, next, { mode: 0o600 });
+  };
   const server: Server = createServer((req, res) => {
     const url = new URL(req.url || "/", "http://127.0.0.1");
     calls.push({ method: req.method || "GET", path: url.pathname });
     if (req.method === "POST" && (url.pathname === "/__fixture/activate" || url.pathname === "/__fixture/expire")) {
-      signed = url.pathname.endsWith("/activate") ? "active" : "expired";
+      setState(url.pathname.endsWith("/activate") ? "active" : "expired");
       res.writeHead(204);
       res.end();
       return;
@@ -45,8 +63,8 @@ export function startFixture(port = 0): Promise<FixtureHandle> {
       return;
     }
     if (url.pathname === "/session") {
-      const state = signed === "active" ? "active" : signed === "expired" ? "expired" : "signed-out";
-      res.end(page(state, signed === "active" ? "agency@weekendgate.test" : ""));
+      const state = current();
+      res.end(page(state === "active" ? "active" : state === "expired" ? "expired" : "signed-out", state === "active" ? "agency@weekendgate.test" : ""));
       return;
     }
     if (url.pathname === "/hotels/search") {
@@ -73,12 +91,8 @@ export function startFixture(port = 0): Promise<FixtureHandle> {
       resolve({
         origin: `http://127.0.0.1:${port}`,
         port,
-        signIn: () => {
-          signed = "active";
-        },
-        expire: () => {
-          signed = "expired";
-        },
+        signIn: () => setState("active"),
+        expire: () => setState("expired"),
         calls,
         close: () => new Promise((done) => server.close(() => done())),
       });

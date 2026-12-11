@@ -56,14 +56,25 @@ export class SupplierWorkspaceService implements OnModuleInit {
   async onModuleInit() {
     const port = Number(process.env.SUPPLIER_FIXTURE_PORT || "");
     if (Number.isInteger(port) && port > 0 && port < 65536) {
+      const origin = `http://127.0.0.1:${port}`;
       try {
         this.fixture = await startFixture(port);
-        this.engine.bindFixture(this.fixture.origin, {
-          activate: () => this.fixture?.signIn(),
-          expire: () => this.fixture?.expire(),
-        });
       } catch {
         this.fixture = null;
+      }
+      if (await this.probeFixture(origin)) {
+        this.fixture = this.fixture || {
+          origin,
+          port,
+          signIn() {},
+          expire() {},
+          calls: [],
+          close: async () => undefined,
+        };
+        this.engine.bindFixture(origin, {
+          activate: () => fetch(`${origin}/__fixture/activate`, { method: "POST" }).then(() => undefined),
+          expire: () => fetch(`${origin}/__fixture/expire`, { method: "POST" }).then(() => undefined),
+        });
       }
     }
     try {
@@ -109,6 +120,19 @@ export class SupplierWorkspaceService implements OnModuleInit {
       status: account.status,
       error: "error" in shot ? shot.error : null,
     };
+  }
+
+  private async probeFixture(origin: string) {
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      try {
+        const response = await fetch(`${origin}/login`);
+        if (response.ok) return true;
+      } catch {
+        // The other API process may still be opening the port.
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    return false;
   }
 
   private async reloadOrg(organizationId: string) {

@@ -20,6 +20,12 @@ export function startFixture(port = 0): Promise<FixtureHandle> {
   const server: Server = createServer((req, res) => {
     const url = new URL(req.url || "/", "http://127.0.0.1");
     calls.push({ method: req.method || "GET", path: url.pathname });
+    if (req.method === "POST" && (url.pathname === "/__fixture/activate" || url.pathname === "/__fixture/expire")) {
+      signed = url.pathname.endsWith("/activate") ? "active" : "expired";
+      res.writeHead(204);
+      res.end();
+      return;
+    }
     if (req.method !== "GET") {
       res.writeHead(405);
       res.end("method refused");
@@ -59,8 +65,10 @@ export function startFixture(port = 0): Promise<FixtureHandle> {
     res.writeHead(404);
     res.end(page("signed-out"));
   });
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
     server.listen(port, "127.0.0.1", () => {
+      server.off("error", reject);
       const port = (server.address() as AddressInfo).port;
       resolve({
         origin: `http://127.0.0.1:${port}`,

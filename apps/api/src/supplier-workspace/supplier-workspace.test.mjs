@@ -139,6 +139,9 @@ test("idle refresh waits while the session is busy and stops when login expires"
   const busy = await desk.refresh("org-a", account.id, "idle_refresh");
   assert.equal(busy.plan.action, "skip");
   assert.equal(busy.plan.reason, "busy");
+  await assert.rejects(() => desk.search("org-a", account.id, { city: "Kuwait" }, "agent"), (err) => err.code === "lock_busy");
+  await desk.search("org-a", account.id, { city: "Kuwait" }, "staff-1");
+  assert.equal(desk.get("org-a", account.id).lock, "staff");
   assert.equal(busy.plan.extendsMaxAge, false);
   assert.equal(busy.plan.guaranteesNoOtp, false);
   desk.control("org-a", account.id, "release", "staff-1");
@@ -203,7 +206,10 @@ test("the fixture exception stays on its own port and its session switch cannot 
     sessionRoot: mkdtempSync(join(tmpdir(), "wg-supplier-")),
     fixtureOrigin: fixture.origin,
     allowFixture: { host: "127.0.0.1", port: fixture.port },
-    fixtureControl: { activate: () => fixture.signIn(), expire: () => fixture.expire() },
+    fixtureControl: {
+      activate: () => fetch(`${fixture.origin}/__fixture/activate`, { method: "POST" }).then(() => undefined),
+      expire: () => fetch(`${fixture.origin}/__fixture/expire`, { method: "POST" }).then(() => undefined),
+    },
   });
   const account = desk.create("org-a", { name: "Local hotels", loginUrl: `${fixture.origin}/login`, kind: "hotel" });
   await desk.run("org-a", "fixture_activate", { accountId: account.id });
@@ -215,7 +221,7 @@ test("the fixture exception stays on its own port and its session switch cannot 
   assert.equal(refreshed.account.status, "expired");
   const other = desk.create("org-a", { name: "Public", loginUrl: "https://supplier.example/login", kind: "hotel" });
   await assert.rejects(() => desk.run("org-a", "fixture_activate", { accountId: other.id }), (err) => err.code === "unknown_profile");
-  assert.equal(fixture.calls.every((call) => call.method === "GET"), true);
+  assert.equal(fixture.calls.filter((call) => !call.path.startsWith("/__fixture")).every((call) => call.method === "GET"), true);
   assert.throws(() => toolOperation("supplier.fixture_activate"));
   await fixture.close();
 });

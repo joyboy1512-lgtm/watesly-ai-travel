@@ -112,7 +112,7 @@ export class SupplierEngine {
     allowFixture?: FixtureAllow;
     mail?: MailOtpConnector;
     resolve?: (host: string) => string[];
-    fixtureControl?: { activate: () => void; expire: () => void };
+    fixtureControl?: { activate: () => void | Promise<void>; expire: () => void | Promise<void> };
   };
 
   constructor(opts: SupplierEngine["opts"]) {
@@ -270,7 +270,9 @@ export class SupplierEngine {
     const profile = profileForAccount(account.profileKey);
     if (!profile) throw new SupplierDenied("unknown_profile", "No tested search path is registered for this supplier.");
     if (account.status !== "connected") throw new SupplierDenied("session_expired", "The supplier session is not connected.");
-    account.lock = acquireLock(account.lock, { kind: holder === "agent" ? "agent" : "staff", holder });
+    const lockKind = holder === "agent" ? "agent" : "staff";
+    const owned = !account.lock;
+    account.lock = acquireLock(account.lock, { kind: lockKind, holder });
     account.status = "searching";
     try {
       const path = account.kind === "hotel" ? profile.hotelSearch : profile.flightSearch;
@@ -306,7 +308,7 @@ export class SupplierEngine {
       account.lastError = err instanceof SupplierDenied ? err.code : "error";
       throw err;
     } finally {
-      account.lock = releaseLock(account.lock, holder);
+      if (owned) account.lock = releaseLock(account.lock, holder);
     }
   }
 
@@ -474,13 +476,13 @@ export class SupplierEngine {
     this.opts.fixtureControl = control;
   }
 
-  private fixtureSwitch(organizationId: string, accountId: string, operation: "fixture_activate" | "fixture_expire") {
+  private async fixtureSwitch(organizationId: string, accountId: string, operation: "fixture_activate" | "fixture_expire") {
     const account = this.must(organizationId, accountId);
     if (account.profileKey !== "local-fixture" || !this.opts.fixtureControl) {
       throw new SupplierDenied("unknown_profile", "Only the isolated test supplier accepts this session switch.");
     }
-    if (operation === "fixture_activate") this.opts.fixtureControl.activate();
-    else this.opts.fixtureControl.expire();
+    if (operation === "fixture_activate") await this.opts.fixtureControl.activate();
+    else await this.opts.fixtureControl.expire();
     this.log("supplier.fixture.switch", organizationId, account.id, { operation });
     return this.publicAccount(account);
   }

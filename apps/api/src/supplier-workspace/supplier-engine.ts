@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { mkdirSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, writeFileSync } from "fs";
 import { dirname } from "path";
 import {
   AGENT_TOOLS,
@@ -78,6 +78,7 @@ export type PageRead = {
   html: string;
   redirect?: string | null;
   sensitive: boolean;
+  image?: string | null;
 };
 
 export type SupplierRuntime = {
@@ -111,6 +112,7 @@ export class SupplierEngine {
     allowFixture?: FixtureAllow;
     mail?: MailOtpConnector;
     resolve?: (host: string) => string[];
+    fixtureControl?: { activate: () => void; expire: () => void };
   };
 
   constructor(opts: SupplierEngine["opts"]) {
@@ -186,6 +188,9 @@ export class SupplierEngine {
     if (allowed === "release_control") return this.control(organizationId, input.accountId || "", "release", input.holder || "staff");
     if (allowed === "request_staff") {
       return this.requestStaff(organizationId, input.accountId || "", input.conversationId, input.inquiryId);
+    }
+    if (allowed === "fixture_activate" || allowed === "fixture_expire") {
+      return this.fixtureSwitch(organizationId, input.accountId || "", allowed);
     }
     throw new SupplierDenied("unknown_operation", "Unknown supplier operation.");
   }
@@ -439,12 +444,38 @@ export class SupplierEngine {
     return page;
   }
 
+  idleDue(now: number) {
+    return this.store.accounts.filter((account) => {
+      if (account.status !== "connected" || account.lock) return false;
+      const last = account.lastCheckAt ? Date.parse(account.lastCheckAt) : 0;
+      return now - last >= account.idleMinutes * 60_000;
+    }).map((account) => ({ organizationId: account.organizationId, id: account.id }));
+  }
+
+  bindFixture(origin: string, control: { activate: () => void; expire: () => void }) {
+    const url = new URL(origin);
+    this.opts.fixtureOrigin = origin;
+    this.opts.allowFixture = { host: url.hostname, port: Number(url.port) };
+    this.opts.fixtureControl = control;
+  }
+
+  private fixtureSwitch(organizationId: string, accountId: string, operation: "fixture_activate" | "fixture_expire") {
+    const account = this.must(organizationId, accountId);
+    if (account.profileKey !== "local-fixture" || !this.opts.fixtureControl) {
+      throw new SupplierDenied("unknown_profile", "Only the isolated test supplier accepts this session switch.");
+    }
+    if (operation === "fixture_activate") this.opts.fixtureControl.activate();
+    else this.opts.fixtureControl.expire();
+    this.log("supplier.fixture.switch", organizationId, account.id, { operation });
+    return this.publicAccount(account);
+  }
+
   private frame(page: PageRead, sensitive: boolean) {
     return {
       path: new URL(page.finalUrl).pathname,
       sensitive,
       capturedAt: this.opts.now().toISOString(),
-      image: null,
+      image: page.image ?? null,
     };
   }
 
@@ -469,7 +500,13 @@ export class SupplierEngine {
       lastCheckAt: account.lastCheckAt,
       lastError: account.lastError,
       lock: account.lock ? account.lock.kind : null,
+      sessionStored: this.hasSession(account),
     };
+  }
+
+  private hasSession(account: SupplierAccount) {
+    const file = this.sessionFile(account.organizationId, account.id);
+    return this.store.sessions.has(file) || existsSync(file);
   }
 
   private log(action: string, organizationId: string, accountId: string, detail: unknown) {

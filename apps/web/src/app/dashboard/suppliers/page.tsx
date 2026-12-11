@@ -23,6 +23,7 @@ type Account = {
   lastCheckAt: string | null;
   lastError: string | null;
   lock: string | null;
+  sessionStored?: boolean;
 };
 
 type HotelResult = {
@@ -61,10 +62,22 @@ type SearchRun = {
 
 type Capabilities = {
   note?: string;
-  browser?: { available: boolean; reason?: string };
+  browser?: { available: boolean; reason?: string; version?: string | null; sandbox?: boolean; publicPort?: boolean };
   mailOtp?: { configured: boolean; reason?: string };
   sessionEncryption?: string;
   fixture?: string;
+  fixtureOrigin?: string | null;
+  fixtureLabel?: string | null;
+  realSupplier?: string;
+};
+
+type Frame = {
+  path?: string;
+  capturedAt?: string;
+  image?: string | null;
+  label?: string;
+  lock?: string | null;
+  error?: string | null;
 };
 
 const STATUS_LABEL: Record<Status, string> = {
@@ -105,6 +118,7 @@ export default function SupplierWorkspacePage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [runs, setRuns] = useState<SearchRun[]>([]);
   const [busy, setBusy] = useState("");
+  const [frame, setFrame] = useState<Frame | null>(null);
 
   async function load() {
     const [rows, info] = await Promise.all([
@@ -118,6 +132,25 @@ export default function SupplierWorkspacePage() {
   useEffect(() => {
     load().catch((err: Error) => setError(err.message));
   }, []);
+
+  useEffect(() => {
+    if (!openId) return;
+    let stop = false;
+    async function pull() {
+      try {
+        const next = await apiFetch<Frame>(`/supplier-workspace/accounts/${openId}/frame`);
+        if (!stop) setFrame(next);
+      } catch {
+        if (!stop) setFrame(null);
+      }
+    }
+    void pull();
+    const timer = window.setInterval(() => void pull(), 2000);
+    return () => {
+      stop = true;
+      window.clearInterval(timer);
+    };
+  }, [openId]);
 
   const visible = useMemo(() => {
     const query = q.trim().toLowerCase();
@@ -140,6 +173,10 @@ export default function SupplierWorkspacePage() {
       });
       if (operation === "read_results" && Array.isArray(result)) setRuns(result as SearchRun[]);
       if (result && typeof result === "object" && "results" in result) setRuns([result as SearchRun]);
+      if (result && typeof result === "object" && "frame" in result) {
+        const next = (result as { frame?: Frame }).frame;
+        if (next) setFrame(next);
+      }
       await load();
       setOk(operation === "request_staff" ? "حُوّل الطلب إلى الموظف مع نتيجة البحث." : "");
     } catch (err) {
@@ -182,6 +219,20 @@ export default function SupplierWorkspacePage() {
           </div>
           <div className="wa-hero-actions">
             <button type="button" className="btn" onClick={() => setAdding((value) => !value)}>إضافة مورد</button>
+            {caps?.fixtureOrigin ? (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setName("مورد تجريبي معزول");
+                  setLoginUrl(caps.fixtureOrigin || "https://");
+                  setKind("hotel");
+                  setAdding(true);
+                }}
+              >
+                إضافة المورد التجريبي
+              </button>
+            ) : null}
           </div>
         </section>
 
@@ -194,13 +245,16 @@ export default function SupplierWorkspacePage() {
 
         {caps ? (
           <p className="supplier-warn">
-            المتصفح: {caps.browser?.available ? "كروم محلي متاح" : "غير متاح في هذه البيئة"}
+            المتصفح: {caps.browser?.available ? `جاهز${caps.browser.version ? ` (${caps.browser.version})` : ""}` : "غير متاح في هذه البيئة"}
+            {caps.browser?.sandbox ? " · العزل مفعّل" : ""}
+            {caps.browser?.publicPort === false ? " · منفذ التصحيح غير منشور" : ""}
             {" · "}
             بريد رمز الدخول: {caps.mailOtp?.configured ? "مجهز" : "غير موصول"}
             {" · "}
             تشفير الجلسة: {caps.sessionEncryption === "configured" ? "مجهز" : "بانتظار مفتاح الخادم"}
             {" · "}
-            {caps.note}
+            المورد الحقيقي: يحتاج إعداداً
+            {caps.fixtureLabel ? ` · ${caps.fixtureLabel}` : ""}
           </p>
         ) : null}
         {error ? <p className="cust-error">{error}</p> : null}
@@ -260,16 +314,30 @@ export default function SupplierWorkspacePage() {
           <section className="supplier-work">
             <div className="supplier-pane">
               <h4>المتصفح المحفوظ</h4>
-              <div className="supplier-screen">
-                لا يُعرض موقع المورد داخل إطار. التحكم يمر عبر الخادم وبحساب الموظف.
-                <br />
-                الحالة: {STATUS_LABEL[open.status]}
-                {open.lock ? ` · القفل: ${open.lock}` : ""}
+              <div className={`supplier-screen${frame?.image ? " has-frame" : ""}`}>
+                {frame?.image ? (
+                  <img alt="عرض المتصفح المحفوظ" src={`data:image/png;base64,${frame.image}`} />
+                ) : (
+                  <span>المتصفح لم يفتح صفحة بعد. التحكم يمر عبر الخادم وبحساب الموظف، ومن دون إطار مباشر للموقع.</span>
+                )}
+                <p>
+                  الحالة: {STATUS_LABEL[open.status]}
+                  {open.lock ? ` · القفل: ${open.lock}` : " · لا يوجد قفل"}
+                  {open.sessionStored ? " · الجلسة محفوظة" : ""}
+                  {frame?.path ? ` · ${frame.path}` : ""}
+                  {frame?.label ? ` · ${frame.label}` : ""}
+                </p>
               </div>
               <div className="supplier-actions">
                 <button type="button" onClick={() => void act("take_control", open.id)}>استلام الموظف</button>
                 <button type="button" onClick={() => void act("release_control", open.id)}>إعادة التحكم</button>
                 <button type="button" onClick={() => void act("complete_otp", open.id)}>أكملت التحقق</button>
+                {open.profileKey === "local-fixture" ? (
+                  <>
+                    <button type="button" onClick={() => void act("fixture_activate", open.id)}>تفعيل الجلسة التجريبية</button>
+                    <button type="button" onClick={() => void act("fixture_expire", open.id)}>إنهاء الجلسة التجريبية</button>
+                  </>
+                ) : null}
               </div>
               <label className="cust-field">
                 <span>مؤقت الخمول</span>

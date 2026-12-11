@@ -21,6 +21,8 @@ export const ALLOWED_OPERATIONS = [
   "take_control",
   "release_control",
   "request_staff",
+  "fixture_activate",
+  "fixture_expire",
 ] as const;
 
 export type AllowedOperation = (typeof ALLOWED_OPERATIONS)[number];

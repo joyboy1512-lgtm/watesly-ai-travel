@@ -14,7 +14,7 @@ function page(session: string, account = "", body = "") {
   return `<!doctype html><html><body data-session="${session}" data-account="${account}">${body}</body></html>`;
 }
 
-export function startFixture(): Promise<FixtureHandle> {
+export function startFixture(port = 0): Promise<FixtureHandle> {
   let signed: "out" | "active" | "expired" = "out";
   const calls: FixtureHandle["calls"] = [];
   const server: Server = createServer((req, res) => {
@@ -60,7 +60,7 @@ export function startFixture(): Promise<FixtureHandle> {
     res.end(page("signed-out"));
   });
   return new Promise((resolve) => {
-    server.listen(0, "127.0.0.1", () => {
+    server.listen(port, "127.0.0.1", () => {
       const port = (server.address() as AddressInfo).port;
       resolve({
         origin: `http://127.0.0.1:${port}`,

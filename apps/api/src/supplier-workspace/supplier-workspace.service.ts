@@ -2,8 +2,9 @@ import { Injectable, OnModuleInit } from "@nestjs/common";
 import { randomBytes } from "crypto";
 import { join } from "path";
 import { PrismaService } from "../prisma/prisma.service";
-import { chromeAvailable, ChromeSupplierRuntime } from "./chrome-runtime";
+import { ChromeSupplierRuntime } from "./chrome-runtime";
 import { SupplierEngine, type SupplierAccount } from "./supplier-engine";
+import { startFixture, type FixtureHandle } from "./fixture-server";
 import { MAIL_OTP_UNCONFIGURED, SupplierDenied } from "./supplier-policy";
 
 function sessionKey() {
@@ -16,27 +17,23 @@ function sessionKey() {
 @Injectable()
 export class SupplierWorkspaceService implements OnModuleInit {
   readonly engine: SupplierEngine;
-  private browserReady: boolean | null = null;
+  private readonly chrome: ChromeSupplierRuntime;
+  private fixture: FixtureHandle | null = null;
+  private sweep: ReturnType<typeof setInterval> | null = null;
 
   constructor(private readonly prisma: PrismaService) {
-    const fixtureOrigin = process.env.SUPPLIER_FIXTURE_ORIGIN || null;
-    let allowFixture: { host: string; port: number } | undefined;
-    if (fixtureOrigin) {
-      const url = new URL(fixtureOrigin);
-      allowFixture = { host: url.hostname, port: Number(url.port) };
-    }
     const sessionRoot = process.env.SUPPLIER_SESSION_DIR || join(process.cwd(), "..", "..", "var", "supplier-sessions");
-    const chrome = new ChromeSupplierRuntime(sessionRoot);
+    const socketPath = process.env.SUPPLIER_CHROME_SOCKET || "";
+    this.chrome = new ChromeSupplierRuntime(sessionRoot, { socketPath });
+    const chrome = this.chrome;
     this.engine = new SupplierEngine({
       now: () => new Date(),
       runtime: {
         async get(url: string, account) {
-          if (fixtureOrigin && url.startsWith(fixtureOrigin)) {
-            try {
-              if (await chromeAvailable()) return chrome.get(url, account.organizationId, account.id);
-            } catch {
-              // The restricted HTTP read remains when Chrome cannot open.
-            }
+          try {
+            return await chrome.get(url, account.organizationId, account.id);
+          } catch {
+            // The restricted HTTP read remains when Chrome cannot open.
           }
           const res = await fetch(url, { method: "GET", redirect: "manual" });
           if (res.status >= 300 && res.status < 400) {
@@ -51,31 +48,76 @@ export class SupplierWorkspaceService implements OnModuleInit {
       },
       sessionKey: sessionKey(),
       sessionRoot,
-      fixtureOrigin,
-      allowFixture,
       mail: MAIL_OTP_UNCONFIGURED,
     });
   }
 
   async onModuleInit() {
-    this.browserReady = await chromeAvailable();
+    const port = Number(process.env.SUPPLIER_FIXTURE_PORT || "");
+    if (Number.isInteger(port) && port > 0 && port < 65536) {
+      try {
+        this.fixture = await startFixture(port);
+        this.engine.bindFixture(this.fixture.origin, {
+          activate: () => this.fixture?.signIn(),
+          expire: () => this.fixture?.expire(),
+        });
+      } catch {
+        this.fixture = null;
+      }
+    }
     try {
       const rows = await this.prisma.supplierBrowserAccount.findMany();
       this.engine.hydrate(rows.map((row) => this.toAccount(row)));
     } catch {
       // The table arrives with the migration. The desk still reports the gap.
     }
+    this.sweep = setInterval(() => {
+      void this.idleSweep();
+    }, 60_000);
+    this.sweep.unref?.();
   }
 
   async capabilities() {
+    const browser = await this.chrome.status();
     return {
       ...this.engine.capabilities(),
-      browser: this.browserReady
-        ? { available: true, mode: "local-chrome", publicPort: false }
-        : { available: false, reason: "chrome_not_installed" },
+      browser,
       sessionEncryption: sessionKey() ? "configured" : "unconfigured",
-      fixture: process.env.SUPPLIER_FIXTURE_ORIGIN ? "configured" : "not_configured",
+      fixture: this.fixture ? "configured" : "not_configured",
+      fixtureOrigin: this.fixture?.origin || null,
+      fixtureLabel: this.fixture ? "مورد تجريبي معزول على هذا الخادم. النتائج ليست أسعاراً حية." : null,
+      realSupplier: "needs_setup",
+      mailOtp: MAIL_OTP_UNCONFIGURED,
     };
+  }
+
+  async frame(organizationId: string, accountId: string) {
+    const account = this.engine.get(organizationId, accountId);
+    const shot = await this.chrome.shot(organizationId, accountId);
+    return {
+      path: shot.path,
+      capturedAt: new Date().toISOString(),
+      image: shot.image,
+      sensitive: shot.sensitive,
+      live: false,
+      label: account.profileKey === "local-fixture"
+        ? "المورد التجريبي المعزول — ليست نتيجة حية"
+        : "عرض المتصفح المحفوظ",
+      lock: account.lock,
+      status: account.status,
+      error: "error" in shot ? shot.error : null,
+    };
+  }
+
+  private async idleSweep() {
+    const due = this.engine.idleDue(Date.now());
+    for (const account of due) {
+      try {
+        await this.operate(account.organizationId, "idle_refresh", { accountId: account.id, holder: "timer" });
+      } catch {
+        // The account keeps the error status from the engine.
+      }
+    }
   }
 
   list(organizationId: string) {

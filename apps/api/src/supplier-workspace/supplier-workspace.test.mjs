@@ -184,6 +184,63 @@ test("chrome reads the local fixture page and keeps company profiles apart", asy
   }
 });
 
+test("the fixture exception stays on its own port and its session switch cannot reach another supplier", async () => {
+  const allow = { host: "127.0.0.1", port: 41731 };
+  assert.equal(assertSupplierUrl("http://127.0.0.1:41731/login", { allowFixture: allow }).port, "41731");
+  assert.throws(() => assertSupplierUrl("http://127.0.0.1:41732/login", { allowFixture: allow }));
+  assert.throws(() => assertSupplierUrl("http://127.0.0.1/login", { allowFixture: allow }));
+  assert.throws(() => assertSupplierUrl("http://10.0.0.8/login", { allowFixture: allow }));
+  const fixture = await startFixture();
+  const desk = new SupplierEngine({
+    now: () => new Date("2026-12-11T12:00:00Z"),
+    runtime: {
+      async get(url) {
+        const res = await fetch(url);
+        return { finalUrl: url, html: await res.text(), sensitive: false };
+      },
+    },
+    sessionKey: randomBytes(32),
+    sessionRoot: mkdtempSync(join(tmpdir(), "wg-supplier-")),
+    fixtureOrigin: fixture.origin,
+    allowFixture: { host: "127.0.0.1", port: fixture.port },
+    fixtureControl: { activate: () => fixture.signIn(), expire: () => fixture.expire() },
+  });
+  const account = desk.create("org-a", { name: "Local hotels", loginUrl: `${fixture.origin}/login`, kind: "hotel" });
+  await desk.run("org-a", "fixture_activate", { accountId: account.id });
+  const ready = await desk.completeOtp("org-a", account.id, "staff-1");
+  assert.equal(ready.status, "connected");
+  assert.equal(ready.sessionStored, true);
+  await desk.run("org-a", "fixture_expire", { accountId: account.id });
+  const refreshed = await desk.refresh("org-a", account.id, "idle_refresh");
+  assert.equal(refreshed.account.status, "expired");
+  const other = desk.create("org-a", { name: "Public", loginUrl: "https://supplier.example/login", kind: "hotel" });
+  await assert.rejects(() => desk.run("org-a", "fixture_activate", { accountId: other.id }), (err) => err.code === "unknown_profile");
+  assert.equal(fixture.calls.every((call) => call.method === "GET"), true);
+  assert.throws(() => toolOperation("supplier.fixture_activate"));
+  await fixture.close();
+});
+
+test("a browser image is shown only when the runtime captured one", async () => {
+  const fixture = await startFixture();
+  const desk = new SupplierEngine({
+    now: () => new Date("2026-12-11T12:00:00Z"),
+    runtime: {
+      async get(url) {
+        const res = await fetch(url);
+        return { finalUrl: url, html: await res.text(), sensitive: true, image: "abc" };
+      },
+    },
+    sessionKey: randomBytes(32),
+    sessionRoot: mkdtempSync(join(tmpdir(), "wg-supplier-")),
+    fixtureOrigin: fixture.origin,
+    allowFixture: { host: "127.0.0.1", port: fixture.port },
+  });
+  const account = desk.create("org-a", { name: "Local hotels", loginUrl: `${fixture.origin}/login`, kind: "hotel" });
+  const opened = await desk.openLogin("org-a", account.id, "staff-1");
+  assert.equal(opened.frame.image, "abc");
+  await fixture.close();
+});
+
 test("policy blocks private addresses, locks, mail codes, and secret logs", () => {
   assert.equal(assertOperation("search"), "search");
   assert.throws(() => assertOperation("book"), (err) => err.code === "operation_denied");

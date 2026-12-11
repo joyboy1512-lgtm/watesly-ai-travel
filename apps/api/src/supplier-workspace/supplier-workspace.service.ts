@@ -104,6 +104,41 @@ export class SupplierWorkspaceService implements OnModuleInit {
     };
   }
 
+  async input(
+    organizationId: string,
+    accountId: string,
+    holder: string,
+    event: { type?: string; x?: number; y?: number; deltaY?: number; text?: string; key?: string },
+  ) {
+    await this.reloadOrg(organizationId);
+    const account = this.engine.get(organizationId, accountId);
+    const lock = this.engine.lockState(organizationId, accountId);
+    if (!lock || lock.kind !== "staff" || lock.holder !== holder) {
+      throw new SupplierDenied("lock_busy", "Take control before using the supplier browser.");
+    }
+    const shot = await this.chrome.input(organizationId, accountId, {
+      type: event.type === "text" || event.type === "key" || event.type === "wheel" ? event.type : "click",
+      x: event.x,
+      y: event.y,
+      deltaY: event.deltaY,
+      text: typeof event.text === "string" ? event.text.slice(0, 200) : undefined,
+      key: typeof event.key === "string" ? event.key.slice(0, 32) : undefined,
+    });
+    return {
+      path: shot.path,
+      capturedAt: new Date().toISOString(),
+      image: shot.image,
+      sensitive: true,
+      live: false,
+      label: account.profileKey === "local-fixture"
+        ? "المورد التجريبي المعزول — ليست نتيجة حية"
+        : "جلسة الموظف على موقع المورد. ليست نتيجة بحث آلية.",
+      lock: account.lock,
+      status: account.status,
+      error: shot.error,
+    };
+  }
+
   async frame(organizationId: string, accountId: string) {
     await this.reloadOrg(organizationId);
     const account = this.engine.get(organizationId, accountId);

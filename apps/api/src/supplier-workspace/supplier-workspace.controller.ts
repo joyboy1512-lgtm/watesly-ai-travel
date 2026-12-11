@@ -26,6 +26,28 @@ export class SupplierWorkspaceController {
     return this.desk.list(user.organizationId);
   }
 
+  @Post("accounts/:id/input")
+  async input(
+    @CurrentUser() user: AuthUser,
+    @Param("id") id: string,
+    @Body() body: { type?: string; x?: number; y?: number; deltaY?: number; text?: string; key?: string },
+  ) {
+    try {
+      const frame = await this.desk.input(user.organizationId, id, user.userId, body);
+      await this.audit.log({
+        organizationId: user.organizationId,
+        actorUserId: user.userId,
+        action: "supplier.browser.input",
+        entityType: "SupplierBrowserAccount",
+        entityId: id,
+        after: { type: body.type === "text" ? "text" : body.type || "click" },
+      });
+      return frame;
+    } catch (err) {
+      throw this.asHttp(err);
+    }
+  }
+
   @Get("accounts/:id/frame")
   async frame(@CurrentUser() user: AuthUser, @Param("id") id: string) {
     try {

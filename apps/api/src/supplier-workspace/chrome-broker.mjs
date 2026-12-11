@@ -5,14 +5,18 @@
  * The process is meant to run as the unprivileged wgchrome user with the sandbox enabled.
  */
 import { spawn, execFile } from "node:child_process";
+import { lookup } from "node:dns/promises";
 import { createServer } from "node:net";
 import { chmodSync, mkdirSync, unlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const SOCKET = process.env.SUPPLIER_CHROME_SOCKET || "/run/wg-chrome/broker.sock";
 const PROFILES = process.env.SUPPLIER_CHROME_PROFILES || "/var/lib/wgchrome/profiles";
 const CHROME = process.env.CHROME_PATH || "google-chrome";
-const FIXTURE = process.env.SUPPLIER_FIXTURE_ORIGIN || "";
+function fixtureOrigin() {
+  return process.env.SUPPLIER_FIXTURE_ORIGIN || "";
+}
 const IDLE_MS = 10 * 60 * 1000;
 const MAX_RESTARTS = 3;
 
@@ -28,7 +32,27 @@ function safeId(value) {
   return typeof value === "string" && /^[a-zA-Z0-9-]{1,80}$/.test(value);
 }
 
-function allowedUrl(raw) {
+function isPrivateHost(host) {
+  const name = host.toLowerCase().replace(/^\[|\]$/g, "");
+  if (name === "localhost" || name.endsWith(".local") || name.endsWith(".internal") || name === "metadata" || name === "metadata.google.internal") return true;
+  const v4 = name.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (v4) {
+    const parts = v4.slice(1).map(Number);
+    if (parts.some((n) => n > 255)) return true;
+    const a = parts[0];
+    const b = parts[1];
+    if (a === 10 || a === 127 || a === 0 || a >= 224) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    return false;
+  }
+  if (name === "::1" || name === "::" || name.startsWith("fc") || name.startsWith("fd") || name.startsWith("fe80")) return true;
+  return false;
+}
+
+export function navigationAllowed(raw) {
   let url;
   try {
     url = new URL(raw);
@@ -36,9 +60,29 @@ function allowedUrl(raw) {
     return null;
   }
   if (url.username || url.password) return null;
-  if (FIXTURE && url.origin === FIXTURE) return url;
+  const fixture = fixtureOrigin();
+  if (fixture && url.origin === fixture) return url;
   if (url.protocol !== "https:") return null;
+  if (isPrivateHost(url.hostname)) return null;
   return url;
+}
+
+async function navigationAllowedResolved(raw) {
+  const url = navigationAllowed(raw);
+  if (!url) return null;
+  const fixture = fixtureOrigin();
+  if (fixture && url.origin === fixture) return url;
+  try {
+    const records = await lookup(url.hostname, { all: true, verbatim: true });
+    if (records.length === 0 || records.some((row) => isPrivateHost(row.address))) return null;
+  } catch {
+    return null;
+  }
+  return url;
+}
+
+function allowedUrl(raw) {
+  return navigationAllowed(raw);
 }
 
 function chromeArgs(profile) {
@@ -168,6 +212,50 @@ class ChromeSession {
     return { image: shot, path: this.path, sensitive: this.path === "/login" || this.path === "/otp" };
   }
 
+  async input(event) {
+    this.lastUsed = Date.now();
+    await this.ensure();
+    if (event.type === "click" || event.type === "wheel") {
+      const x = Math.max(0, Math.min(1100, Number(event.x)));
+      const y = Math.max(0, Math.min(740, Number(event.y)));
+      if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error("bad_input");
+      if (event.type === "wheel") {
+        const deltaY = Math.max(-400, Math.min(400, Number(event.deltaY) || 0));
+        await this.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY }, this.sessionId);
+      } else {
+        await this.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 }, this.sessionId);
+        await this.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 }, this.sessionId);
+      }
+    } else if (event.type === "text") {
+      const text = String(event.text || "").slice(0, 200);
+      if (!text) throw new Error("bad_input");
+      await this.send("Input.insertText", { text }, this.sessionId);
+    } else if (event.type === "key") {
+      const key = String(event.key || "").slice(0, 32);
+      if (!["Enter", "Tab", "Backspace", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Delete"].includes(key)) {
+        throw new Error("bad_input");
+      }
+      await this.send("Input.dispatchKeyEvent", { type: "keyDown", key }, this.sessionId);
+      await this.send("Input.dispatchKeyEvent", { type: "keyUp", key }, this.sessionId);
+    } else {
+      throw new Error("bad_input");
+    }
+    await new Promise((resolve) => setTimeout(resolve, 180));
+    const hrefMsg = await this.send("Runtime.evaluate", { expression: "location.href", returnByValue: true }, this.sessionId);
+    const href = hrefMsg.result?.result?.value || "";
+    const allowed = await navigationAllowedResolved(href);
+    if (!allowed) {
+      if (this.lastUrl) {
+        await this.send("Page.navigate", { url: this.lastUrl }, this.sessionId);
+        await this.waitReady();
+      }
+      return { image: await this.capture(), path: this.path, sensitive: true, error: "url_refused" };
+    }
+    this.lastUrl = href;
+    this.path = allowed.pathname;
+    return { image: await this.capture(), path: this.path, sensitive: this.path === "/login" || this.path === "/otp" };
+  }
+
   async capture() {
     const shot = await this.send("Page.captureScreenshot", { format: "png" }, this.sessionId);
     return shot.result?.data || null;
@@ -225,6 +313,10 @@ async function handle(request) {
       const page = await row.shot();
       return { ok: true, ...page };
     }
+    if (request.op === "input") {
+      const page = await row.input({ type: request.type, x: request.x, y: request.y, deltaY: request.deltaY, text: request.text, key: request.key });
+      return { ok: !page.error, ...page };
+    }
     if (request.op === "close") {
       row.stop();
       sessions.delete(`${request.organizationId}/${request.accountId}`);
@@ -253,6 +345,14 @@ function reply(socket, payload) {
   socket.end(Buffer.concat([header, body]));
 }
 
+const directRun = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
+if (!directRun) {
+  // Imported by tests. The service process is the only one that opens the socket.
+} else {
+startBroker();
+}
+
+function startBroker() {
 mkdirSync(dirname(SOCKET), { recursive: true });
 mkdirSync(PROFILES, { recursive: true });
 try { unlinkSync(SOCKET); } catch { /* absent */ }
@@ -298,3 +398,4 @@ process.on("SIGTERM", () => {
   server.close();
   process.exit(0);
 });
+}

@@ -106,6 +106,27 @@ export class ChromeSupplierRuntime {
       : { available: false, reason: "chrome_not_installed", sandbox: true, publicPort: false };
   }
 
+  async input(organizationId: string, accountId: string, event: { type?: string; x?: number; y?: number; deltaY?: number; text?: string; key?: string }) {
+    if (!this.socketPath) return { image: null as string | null, path: "", sensitive: false, error: "broker_down" };
+    const reply = await brokerCall(this.socketPath, {
+      op: "input",
+      organizationId,
+      accountId,
+      type: event.type,
+      x: event.x,
+      y: event.y,
+      deltaY: event.deltaY,
+      text: event.text,
+      key: event.key,
+    });
+    return {
+      image: reply.image || null,
+      path: reply.path || "",
+      sensitive: Boolean(reply.sensitive),
+      error: reply.ok ? null : reply.error || "input_failed",
+    };
+  }
+
   async shot(organizationId: string, accountId: string) {
     if (!this.socketPath) return { image: null as string | null, path: "", sensitive: false };
     const reply = await brokerCall(this.socketPath, { op: "shot", organizationId, accountId });

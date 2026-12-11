@@ -3,7 +3,7 @@
 import "../../wa-suite.css";
 import "../../supplier-workspace.css";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { AppShell } from "@/components/AppShell";
 import { apiFetch } from "@/lib/api";
 
@@ -119,6 +119,10 @@ export default function SupplierWorkspacePage() {
   const [runs, setRuns] = useState<SearchRun[]>([]);
   const [busy, setBusy] = useState("");
   const [frame, setFrame] = useState<Frame | null>(null);
+  const [showTests, setShowTests] = useState(false);
+  const [draft, setDraft] = useState("");
+  const formOnce = useRef(false);
+  const wheelAt = useRef(0);
 
   async function load() {
     const [rows, info] = await Promise.all([
@@ -139,7 +143,7 @@ export default function SupplierWorkspacePage() {
     async function pull() {
       try {
         const next = await apiFetch<Frame>(`/supplier-workspace/accounts/${openId}/frame`);
-        if (!stop) setFrame(next);
+        if (!stop) setFrame((prev) => (next.image ? next : { ...next, image: prev?.image ?? null }));
       } catch {
         if (!stop) setFrame(null);
       }
@@ -160,6 +164,17 @@ export default function SupplierWorkspacePage() {
       return [row.name, row.maskedLogin, row.kind, row.profileKey].join(" ").toLowerCase().includes(query);
     });
   }, [accounts, q, status]);
+  const workAccounts = accounts.filter((row) => row.profileKey !== "local-fixture");
+  const realAccounts = visible.filter((row) => row.profileKey !== "local-fixture");
+  const testAccounts = visible.filter((row) => row.profileKey === "local-fixture");
+
+  useEffect(() => {
+    if (!caps || formOnce.current) return;
+    if (accounts.every((row) => row.profileKey === "local-fixture")) {
+      formOnce.current = true;
+      setAdding(true);
+    }
+  }, [accounts, caps]);
 
   const open = accounts.find((row) => row.id === openId) || null;
 
@@ -197,13 +212,51 @@ export default function SupplierWorkspacePage() {
       setAdding(false);
       setName("");
       setOpenId(created.id);
-      setOk(created.profileKey === "local-fixture" ? "أُضيف الحساب التجريبي المحلي." : "حُفظ الرابط. لا يوجد مسار بحث معتمد لهذا الموقع.");
+      setOk(created.profileKey === "local-fixture" ? "أُضيف الحساب التجريبي المحلي." : "حُفظ الرابط. سجّل الدخول بنفسك داخل المتصفح.");
       await load();
+      if (created.profileKey !== "local-fixture") {
+        await act("open_login", created.id);
+        await act("take_control", created.id);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "تعذر إضافة المورد");
     } finally {
       setBusy("");
     }
+  }
+
+  async function sendInput(accountId: string, event: { type: string; x?: number; y?: number; deltaY?: number; text?: string; key?: string }) {
+    setBusy("input");
+    setError("");
+    try {
+      if (open?.lock !== "staff") {
+        await apiFetch("/supplier-workspace/run", {
+          method: "POST",
+          body: JSON.stringify({ operation: "take_control", accountId }),
+        });
+      }
+      const next = await apiFetch<Frame>(`/supplier-workspace/accounts/${accountId}/input`, {
+        method: "POST",
+        body: JSON.stringify(event),
+      });
+      setFrame((prev) => (next.image ? next : { ...next, image: prev?.image ?? null }));
+      setDraft("");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر التحكم بالمتصفح");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  function screenPoint(event: MouseEvent<HTMLImageElement>) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const width = event.currentTarget.naturalWidth || rect.width;
+    const height = event.currentTarget.naturalHeight || rect.height;
+    return {
+      x: ((event.clientX - rect.left) / rect.width) * width,
+      y: ((event.clientY - rect.top) / rect.height) * height,
+    };
   }
 
   return (
@@ -214,7 +267,7 @@ export default function SupplierWorkspacePage() {
             <p className="wa-kicker">لوحة التحكم</p>
             <h3>مساحة عمل الموردين</h3>
             <p>
-              الوكيل يبحث ويقرأ الأسعار فقط. الحجز والإصدار والدفع تبقى عند الموظف، والمنع على الخادم.
+              أضف موقع المورد وافتح المتصفح هنا. تسجيل الدخول ورمز التحقق تكتبهما أنت. الوكيل لا يكتب ولا يحجز ولا يدفع.
             </p>
           </div>
           <div className="wa-hero-actions">
@@ -237,10 +290,10 @@ export default function SupplierWorkspacePage() {
         </section>
 
         <section className="wa-stats">
-          <article className="wa-stat"><span>الحسابات</span><strong>{accounts.length}</strong></article>
-          <article className="wa-stat"><span>متصل</span><strong>{accounts.filter((row) => row.status === "connected").length}</strong></article>
-          <article className="wa-stat"><span>يحتاج تحقق</span><strong>{accounts.filter((row) => row.status === "needs_verification" || row.status === "expired").length}</strong></article>
-          <article className="wa-stat"><span>خطأ</span><strong>{accounts.filter((row) => row.status === "error").length}</strong></article>
+          <article className="wa-stat"><span>حسابات العمل</span><strong>{workAccounts.length}</strong></article>
+          <article className="wa-stat"><span>متصل</span><strong>{workAccounts.filter((row) => row.status === "connected").length}</strong></article>
+          <article className="wa-stat"><span>بانتظار الدخول</span><strong>{workAccounts.filter((row) => row.status === "needs_verification" || row.status === "unconfigured" || row.status === "expired").length}</strong></article>
+          <article className="wa-stat"><span>اختبارات مخفية</span><strong>{accounts.filter((row) => row.profileKey === "local-fixture").length}</strong></article>
         </section>
 
         {caps ? (
@@ -249,12 +302,11 @@ export default function SupplierWorkspacePage() {
             {caps.browser?.sandbox ? " · العزل مفعّل" : ""}
             {caps.browser?.publicPort === false ? " · منفذ التصحيح غير منشور" : ""}
             {" · "}
-            بريد رمز الدخول: {caps.mailOtp?.configured ? "مجهز" : "غير موصول"}
+            بريد رمز الدخول: {caps.mailOtp?.configured ? "مجهز" : "غير موصول، أكمل الرمز يدوياً"}
             {" · "}
             تشفير الجلسة: {caps.sessionEncryption === "configured" ? "مجهز" : "بانتظار مفتاح الخادم"}
             {" · "}
-            المورد الحقيقي: يحتاج إعداداً
-            {caps.fixtureLabel ? ` · ${caps.fixtureLabel}` : ""}
+            مسار البحث الآلي: المورد التجريبي فقط، وموقع المورد الفعلي يُتصفح يدوياً حتى يُعتمد مساره
           </p>
         ) : null}
         {error ? <p className="cust-error">{error}</p> : null}
@@ -263,7 +315,7 @@ export default function SupplierWorkspacePage() {
         {adding ? (
           <section className="supplier-form">
             <h4>إضافة مورد</h4>
-            <p className="supplier-note">الرابط يجب أن يكون HTTPS عاماً. إدخال الرابط لا يؤتمت الموقع. المسار المعتمد حالياً هو المورد التجريبي المحلي فقط.</p>
+            <p className="supplier-note">الرابط العام يجب أن يكون HTTPS. بعد الحفظ يفتح المتصفح لتكتب بيانات الدخول بنفسك. لا يوجد مسار بحث آلي لهذا الموقع إلى أن يُعتمد.</p>
             <label className="cust-field"><span>الاسم</span><input value={name} onChange={(e) => setName(e.target.value)} /></label>
             <label className="cust-field"><span>رابط HTTPS</span><input value={loginUrl} onChange={(e) => setLoginUrl(e.target.value)} dir="ltr" /></label>
             <label className="cust-field">
@@ -292,9 +344,10 @@ export default function SupplierWorkspacePage() {
           </select>
         </div>
 
+        {realAccounts.length === 0 ? <p className="supplier-note">لا يوجد حساب عمل بعد. أضف موقع المورد أعلاه ليبدأ تسجيل الدخول اليدوي.</p> : null}
         <div className="supplier-grid">
-          {visible.map((row) => (
-            <article key={row.id} className="supplier-card">
+          {realAccounts.map((row) => (
+            <article key={row.id} className={`supplier-card${openId === row.id ? " is-open" : ""}`}>
               <div className="supplier-card-top">
                 <h4>{row.name}</h4>
                 <span className={`supplier-pill ${row.status}`}>{STATUS_LABEL[row.status]}</span>
@@ -302,32 +355,95 @@ export default function SupplierWorkspacePage() {
               <p>{row.kind === "hotel" ? "فنادق" : "طيران"} · {row.maskedLogin || "الحساب غير ظاهر بعد"}</p>
               <p>آخر نشاط {when(row.lastActivityAt)} · آخر فحص {when(row.lastCheckAt)}</p>
               <div className="supplier-actions">
-                <button type="button" onClick={() => { setOpenId(row.id); void act("open_login", row.id); }}>فتح المتصفح</button>
-                <button type="button" onClick={() => { setOpenId(row.id); void act("search", row.id, { query: {} }); }}>بحث</button>
+                <button type="button" className="primary" onClick={() => { setOpenId(row.id); void act("open_login", row.id).then(() => act("take_control", row.id)); }}>فتح المتصفح</button>
                 <button type="button" onClick={() => { setOpenId(row.id); void act("read_results", row.id); }}>النتائج</button>
               </div>
             </article>
           ))}
         </div>
+        <button type="button" className="supplier-tests-toggle" onClick={() => setShowTests((value) => !value)}>
+          {showTests ? "إخفاء الاختبارات" : `اختبارات معزولة (${testAccounts.length})`}
+        </button>
+        {showTests ? (
+          <div className="supplier-grid">
+            {testAccounts.map((row) => (
+              <article key={row.id} className="supplier-card is-test">
+                <div className="supplier-card-top">
+                  <h4>{row.name}</h4>
+                  <span className={`supplier-pill ${row.status}`}>{STATUS_LABEL[row.status]}</span>
+                </div>
+                <p>اختبار محلي · ليست أسعاراً حية</p>
+                <div className="supplier-actions">
+                  <button type="button" onClick={() => { setOpenId(row.id); void act("open_login", row.id); }}>فتح المتصفح</button>
+                  <button type="button" onClick={() => { setOpenId(row.id); void act("search", row.id, { query: {} }); }}>بحث تجريبي</button>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : null}
 
         {open ? (
           <section className="supplier-work">
             <div className="supplier-pane">
-              <h4>المتصفح المحفوظ</h4>
-              <div className={`supplier-screen${frame?.image ? " has-frame" : ""}`}>
+              <h4>متصفح المورد</h4>
+              <div
+                className={`supplier-screen${frame?.image ? " has-frame" : ""}`}
+                tabIndex={0}
+                onKeyDown={(event) => {
+                  event.preventDefault();
+                  if (event.key.length === 1) void sendInput(open.id, { type: "text", text: event.key });
+                  else if (["Enter", "Tab", "Backspace", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Delete"].includes(event.key)) {
+                    void sendInput(open.id, { type: "key", key: event.key });
+                  }
+                }}
+              >
                 {frame?.image ? (
-                  <img alt="عرض المتصفح المحفوظ" src={`data:image/png;base64,${frame.image}`} />
+                  <img
+                    alt="متصفح المورد"
+                    src={`data:image/png;base64,${frame.image}`}
+                    onClick={(event) => {
+                      event.currentTarget.parentElement?.focus();
+                      const point = screenPoint(event);
+                      void sendInput(open.id, { type: "click", x: point.x, y: point.y });
+                    }}
+                    onWheel={(event) => {
+                      const now = Date.now();
+                      if (now - wheelAt.current < 450) return;
+                      wheelAt.current = now;
+                      const point = screenPoint(event);
+                      void sendInput(open.id, { type: "wheel", x: point.x, y: point.y, deltaY: event.deltaY });
+                    }}
+                  />
                 ) : (
-                  <span>المتصفح لم يفتح صفحة بعد. التحكم يمر عبر الخادم وبحساب الموظف، ومن دون إطار مباشر للموقع.</span>
+                  <span>المتصفح لم يفتح صفحة بعد. اضغط فتح المتصفح، ثم انقر الصورة لتسجيل الدخول.</span>
                 )}
                 <p>
                   الحالة: {STATUS_LABEL[open.status]}
-                  {open.lock ? ` · القفل: ${open.lock}` : " · لا يوجد قفل"}
+                  {open.lock === "staff" ? " · التحكم عند الموظف" : open.lock ? ` · القفل: ${open.lock}` : " · اضغط الصورة لاستلام التحكم"}
                   {open.sessionStored ? " · الجلسة محفوظة" : ""}
                   {frame?.path ? ` · ${frame.path}` : ""}
                   {frame?.label ? ` · ${frame.label}` : ""}
                 </p>
               </div>
+              <form
+                className="supplier-type"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const text = draft;
+                  if (!text) return;
+                  setDraft("");
+                  void sendInput(open.id, { type: "text", text });
+                }}
+              >
+                <input
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  autoComplete="off"
+                  placeholder="نص يُرسل إلى الصفحة، ثم يُمسح من هنا"
+                />
+                <button type="submit">إرسال</button>
+              </form>
+              <p className="supplier-note">النقر والكتابة يصلان إلى Chrome على الخادم بحسابك فقط. لا يُحفظ النص في السجلات. الحجز والإصدار والدفع مرفوضة على الخادم.</p>
               <div className="supplier-actions">
                 <button type="button" onClick={() => void act("take_control", open.id)}>استلام الموظف</button>
                 <button type="button" onClick={() => void act("release_control", open.id)}>إعادة التحكم</button>
@@ -359,7 +475,12 @@ export default function SupplierWorkspacePage() {
             </div>
             <div className="supplier-pane">
               <h4>النتائج</h4>
-              {runs.length === 0 ? <p>لا توجد نتيجة بعد. النتيجة التجريبية لا تُعرض كسعر حي.</p> : null}
+              {open.profileKey === "local-fixture" ? (
+                <button type="button" onClick={() => void act("search", open.id, { query: {} })}>بحث تجريبي</button>
+              ) : (
+                <p className="supplier-note">لا يوجد مسار بحث معتمد لهذا الموقع. تصفح النتائج بعينك داخل المتصفح، ولا تُسجَّل هنا كسعر حي.</p>
+              )}
+              {runs.length === 0 ? <p>لا توجد نتيجة آلية بعد.</p> : null}
               {runs.map((run) => (
                 <div key={run.id} className="supplier-result">
                   <div className="supplier-result-meta">

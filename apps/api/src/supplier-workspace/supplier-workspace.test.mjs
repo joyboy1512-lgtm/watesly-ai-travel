@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { randomBytes } from "node:crypto";
+import { navigationAllowed } from "./chrome-broker.mjs";
 import { chromeAvailable, ChromeSupplierRuntime } from "./chrome-runtime.ts";
 import { startFixture } from "./fixture-server.ts";
 import { SupplierEngine } from "./supplier-engine.ts";
@@ -330,6 +331,7 @@ test("policy blocks private addresses, locks, mail codes, and secret logs", () =
   assert.equal(logged.includes("secret"), false);
   assert.equal(logged.includes("123456"), false);
   assert.match(logged, /safe/);
+  assert.throws(() => toolOperation("supplier.input"));
   const handoff = buildHandoff({
     accountName: "Local",
     source: "local-test",
@@ -339,4 +341,20 @@ test("policy blocks private addresses, locks, mail codes, and secret logs", () =
     conversationId: "conv",
   });
   assert.deepEqual(handoff.actions, ["request_staff"]);
+});
+
+test("the staff browser accepts only the exact fixture or a public https page", () => {
+  const previous = process.env.SUPPLIER_FIXTURE_ORIGIN;
+  process.env.SUPPLIER_FIXTURE_ORIGIN = "http://127.0.0.1:41731";
+  try {
+    assert.equal(navigationAllowed("http://127.0.0.1:41731/login")?.pathname, "/login");
+    assert.equal(navigationAllowed("http://127.0.0.1:41732/login"), null);
+    assert.equal(navigationAllowed("http://169.254.169.254/latest/meta-data"), null);
+    assert.equal(navigationAllowed("https://user:pass@example.com/login"), null);
+    assert.equal(navigationAllowed("https://10.1.1.1/login"), null);
+    assert.equal(navigationAllowed("https://example.com/login")?.protocol, "https:");
+  } finally {
+    if (previous == null) delete process.env.SUPPLIER_FIXTURE_ORIGIN;
+    else process.env.SUPPLIER_FIXTURE_ORIGIN = previous;
+  }
 });

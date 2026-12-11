@@ -203,7 +203,11 @@ export class SupplierEngine {
   async openLogin(organizationId: string, accountId: string, holder: string) {
     assertOperation("open_login");
     const account = this.must(organizationId, accountId);
-    account.lock = acquireLock(account.lock, { kind: "form", holder });
+    if (account.lock && account.lock.holder !== holder) {
+      throw new SupplierDenied("lock_busy", "The supplier session is already in use.");
+    }
+    const owned = !account.lock;
+    if (owned) account.lock = acquireLock(account.lock, { kind: "form", holder });
     try {
       const profile = profileForAccount(account.profileKey);
       const target = profile ? new URL(profile.loginPath, account.loginUrl) : new URL(account.loginUrl);
@@ -222,14 +226,18 @@ export class SupplierEngine {
       account.lastError = err instanceof SupplierDenied ? err.code : "error";
       throw err;
     } finally {
-      account.lock = releaseLock(account.lock, holder);
+      if (owned) account.lock = releaseLock(account.lock, holder);
     }
   }
 
   async completeOtp(organizationId: string, accountId: string, holder: string) {
     assertOperation("complete_otp");
     const account = this.must(organizationId, accountId);
-    account.lock = acquireLock(account.lock, { kind: "otp", holder });
+    if (account.lock && account.lock.holder !== holder) {
+      throw new SupplierDenied("lock_busy", "The supplier session is already in use.");
+    }
+    const owned = !account.lock;
+    if (owned) account.lock = acquireLock(account.lock, { kind: "otp", holder });
     try {
       const profile = profileForAccount(account.profileKey);
       if (!profile) throw new SupplierDenied("unknown_profile", "This supplier has no approved login check.");
@@ -253,7 +261,7 @@ export class SupplierEngine {
       this.log("supplier.otp.complete", organizationId, account.id, { status: account.status });
       return this.publicAccount(account);
     } finally {
-      account.lock = releaseLock(account.lock, holder);
+      if (owned) account.lock = releaseLock(account.lock, holder);
     }
   }
 

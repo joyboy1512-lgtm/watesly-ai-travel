@@ -17,9 +17,9 @@ Environment=CHROME_PATH=/usr/bin/google-chrome
 Environment=SUPPLIER_FIXTURE_ORIGIN=http://127.0.0.1:41731
 Restart=on-failure
 RestartSec=5
-MemoryMax=768M
-CPUQuota=50%
-TasksMax=256
+MemoryMax=2G
+CPUQuota=200%
+TasksMax=512
 LimitNOFILE=4096
 ProtectSystem=strict
 ProtectHome=yes

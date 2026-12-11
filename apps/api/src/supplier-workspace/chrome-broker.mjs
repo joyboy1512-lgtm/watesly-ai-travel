@@ -144,9 +144,20 @@ class ChromeSession {
     this.restarts += 1;
     const write = child.stdio[3];
     const read = child.stdio[4];
+    const failPipe = () => {
+      this.sessionId = "";
+      for (const [id, done] of this.pending) {
+        this.pending.delete(id);
+        done({ error: { message: "chrome_pipe_closed" } });
+      }
+    };
     read.on("data", (chunk) => this.onData(chunk));
+    read.on("error", failPipe);
+    write.on("error", failPipe);
+    child.on("error", failPipe);
     child.on("exit", () => {
       this.sessionId = "";
+      failPipe();
     });
     await this.send("Target.setDiscoverTargets", { discover: true });
     const targets = await this.send("Target.getTargets");
@@ -388,7 +399,11 @@ function reply(socket, payload) {
   const body = Buffer.from(JSON.stringify(payload));
   const header = Buffer.alloc(4);
   header.writeUInt32LE(body.length, 0);
-  socket.end(Buffer.concat([header, body]));
+  try {
+    socket.end(Buffer.concat([header, body]));
+  } catch {
+    socket.destroy();
+  }
 }
 
 const directRun = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
@@ -405,6 +420,7 @@ try { unlinkSync(SOCKET); } catch { /* absent */ }
 
 const server = createServer((socket) => {
   let buf = Buffer.alloc(0);
+  socket.on("error", () => socket.destroy());
   socket.on("data", (chunk) => {
     buf = Buffer.concat([buf, chunk]);
     if (buf.length < 4) return;

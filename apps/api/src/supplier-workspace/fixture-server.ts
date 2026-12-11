@@ -13,7 +13,7 @@ export type FixtureHandle = {
 };
 
 function page(session: string, account = "", body = "") {
-  return `<!doctype html><html><body data-session="${session}" data-account="${account}">${body}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:sans-serif;margin:24px;background:#f4f7fb;color:#172033}h1{font-size:22px}p{font-size:16px}</style></head><body data-session="${session}" data-account="${account}"><h1>مورد تجريبي معزول</h1><p>صفحة الاختبار المحلية على هذا الخادم. ليست موقع مورد حقيقي.</p><p>حالة الجلسة: ${session}</p>${body}</body></html>`;
 }
 
 export function startFixture(port = 0, stateFile?: string): Promise<FixtureHandle> {

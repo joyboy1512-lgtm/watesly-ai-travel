@@ -145,12 +145,12 @@ function LegGrid({
   const to = last?.to || "";
   return (
     <div className="staff-ticket-leg">
-      <div className="staff-ticket-air">
+      <div className="staff-ticket-logo">
         {logo ? <img src={logo} alt="" /> : <span className="staff-ticket-mark">{air.code || "—"}</span>}
-        <div>
-          <strong>{air.name}</strong>
-          <span>{air.number || (en ? "Flight number not sent" : "رقم الرحلة غير مرسل")}</span>
-        </div>
+      </div>
+      <div className="staff-ticket-air">
+        <strong>{air.name}</strong>
+        <span>{air.number || (en ? "Flight number not sent" : "رقم الرحلة غير مرسل")}</span>
       </div>
       <div className="staff-ticket-time">
         <strong>{formatClock(depart)}</strong>
@@ -162,6 +162,7 @@ function LegGrid({
         <span className="staff-ticket-track">
           <i />
           <Plane />
+          <i />
         </span>
         <small>{stopCaption(segs, stops, lang)}</small>
       </div>
@@ -186,6 +187,62 @@ function LegGrid({
   );
 }
 
+function ItineraryBlock({
+  title,
+  segs,
+  lang,
+  missing,
+}: {
+  title: string;
+  segs: StaffSegment[];
+  lang: Lang;
+  missing: string;
+}) {
+  const en = lang === "en";
+  return (
+    <div className="staff-ticket-itin-block">
+      {title ? <strong className="staff-ticket-itin-title">{title}</strong> : null}
+      {segs.length === 0 ? <p>{en ? "The supplier did not send this direction." : "المورد لم يرسل هذا الاتجاه."}</p> : null}
+      {segs.map((seg, index) => {
+        const next = segs[index + 1];
+        const wait = next ? layoverMinutes(seg.arriveAt, next.departAt) : null;
+        const fromCity = cityOf(seg.from, lang) || seg.from;
+        const toCity = cityOf(seg.to, lang) || seg.to;
+        return (
+          <div key={`${seg.flightNumber || index}-${seg.from}-${seg.to}`}>
+            <div className="staff-ticket-itin-row">
+              <div>
+                <strong>{seg.airline || seg.airlineCode || missing}</strong>
+                <span>{seg.flightNumber || missing}</span>
+                {seg.aircraft ? <span>{seg.aircraft}</span> : null}
+              </div>
+              <div>
+                <strong>{formatClock(seg.departAt)}</strong>
+                <span>{fromCity} · {seg.from}</span>
+                {seg.departureTerminal ? <span>{en ? "Terminal" : "صالة"} {seg.departureTerminal}</span> : null}
+              </div>
+              <Plane />
+              <div>
+                <strong>{formatClock(seg.arriveAt)}</strong>
+                <span>{toCity} · {seg.to}</span>
+                {seg.arrivalTerminal ? <span>{en ? "Terminal" : "صالة"} {seg.arrivalTerminal}</span> : null}
+              </div>
+            </div>
+            {next ? (
+              <p className="staff-ticket-wait">
+                {en ? "Stop" : "توقف"} {toCity}
+                {": "}
+                {en ? "from" : "من"} {formatClock(seg.arriveAt)} {en ? "to" : "إلى"} {formatClock(next.departAt)}
+                {wait ? ` · ${formatStaffMinutes(wait, lang)}` : en ? " · the supplier did not send the wait" : " · المورد لم يرسل مدة التوقف"}
+              </p>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function DetailPanel({
   facts,
   flight,
@@ -197,14 +254,14 @@ function DetailPanel({
 }: {
   facts: StaffFlightFacts;
   flight: StaffFlightOffer;
-  leg: LegKind;
+  leg: LegKind | "trip";
   tab: DetailTab;
   lang: Lang;
   canViewCost: boolean;
   onTab: (tab: DetailTab) => void;
 }) {
   const en = lang === "en";
-  const segs = leg === "return" ? facts.returnSegments : facts.segments;
+  const segs = leg === "trip" ? [...facts.segments, ...facts.returnSegments] : leg === "return" ? facts.returnSegments : facts.segments;
   const tabs: Array<[DetailTab, string]> = [
     ["itinerary", en ? "Flight information" : "معلومات الرحلة"],
     ["fare", en ? "Fare and conditions" : "السعر وشروط التذكرة"],
@@ -223,36 +280,14 @@ function DetailPanel({
       </div>
       {tab === "itinerary" ? (
         <div className="staff-ticket-itin">
-          {segs.length === 0 ? <p>{en ? "The supplier did not send this direction." : "المورد لم يرسل هذا الاتجاه."}</p> : null}
-          {segs.map((seg, index) => {
-            const next = segs[index + 1];
-            const wait = next ? layoverMinutes(seg.arriveAt, next.departAt) : null;
-            return (
-              <div key={`${seg.flightNumber || index}-${seg.from}`}>
-                <div className="staff-ticket-itin-row">
-                  <div>
-                    <strong>{seg.airline || seg.airlineCode || missing}</strong>
-                    <span>{seg.flightNumber || missing}</span>
-                  </div>
-                  <div>
-                    <strong>{formatClock(seg.departAt)}</strong>
-                    <span>{seg.from}</span>
-                  </div>
-                  <Plane />
-                  <div>
-                    <strong>{formatClock(seg.arriveAt)}</strong>
-                    <span>{seg.to}</span>
-                  </div>
-                </div>
-                {next ? (
-                  <p className="staff-ticket-wait">
-                    {cityOf(seg.to, lang) || seg.to}
-                    {wait ? ` · ${formatStaffMinutes(wait, lang)}` : en ? " · wait not sent" : " · مدة الانتظار غير مرسلة"}
-                  </p>
-                ) : null}
-              </div>
-            );
-          })}
+          {leg === "trip" ? (
+            <>
+              <ItineraryBlock title={en ? "Outbound" : "الذهاب"} segs={facts.segments} lang={lang} missing={missing} />
+              <ItineraryBlock title={en ? "Return" : "العودة"} segs={facts.returnSegments} lang={lang} missing={missing} />
+            </>
+          ) : (
+            <ItineraryBlock title="" segs={segs} lang={lang} missing={missing} />
+          )}
         </div>
       ) : null}
       {tab === "fare" ? (
@@ -370,7 +405,7 @@ export function StaffFlightTickets({
   const [outKey, setOutKey] = useState<string | null>(null);
   const [retKey, setRetKey] = useState<string | null>(null);
   const [note, setNote] = useState("");
-  const [open, setOpen] = useState<{ id: string; leg: LegKind; tab: DetailTab } | null>(null);
+  const [open, setOpen] = useState<{ id: string; leg: LegKind | "trip"; tab: DetailTab } | null>(null);
 
   const byKey = useMemo(() => {
     const out = new Map<string, StaffFlightOffer>();
@@ -474,8 +509,9 @@ export function StaffFlightTickets({
             badge={en ? "Outbound" : "الذهاب"}
             date={headDate(route.departDate, lang)}
           />
-            {titles.map((title, index) => (
-              <span key={`out-${title}`} className={index < 3 ? "staff-ticket-col staff-ticket-col-lead" : "staff-ticket-col"}>{title}</span>
+            <span />
+            {titles.map((title) => (
+              <span key={`out-${title}`} className="staff-ticket-col">{title}</span>
             ))}
           <span />
         </div>
@@ -490,8 +526,9 @@ export function StaffFlightTickets({
               badge={en ? "Return" : "العودة"}
               date={headDate(route.returnDate, lang)}
             />
-            {titles.map((title, index) => (
-              <span key={`ret-${title}`} className={index < 3 ? "staff-ticket-col staff-ticket-col-lead" : "staff-ticket-col"}>{title}</span>
+            <span />
+            {titles.map((title) => (
+              <span key={`ret-${title}`} className="staff-ticket-col">{title}</span>
             ))}
             <span />
           </div>
@@ -541,6 +578,17 @@ export function StaffFlightTickets({
               <aside className="staff-ticket-stub">
                 <span>{hasReturn ? (en ? "Outbound and return total" : "إجمالي الذهاب والعودة") : en ? "Trip total" : "إجمالي الرحلة"}</span>
                 <strong>{money(flight.sellAmountMinor, flight.currency)}</strong>
+                <button
+                  type="button"
+                  className={`staff-ticket-stub-more${opened?.leg === "trip" ? " on" : ""}`}
+                  onClick={() =>
+                    setOpen((current) =>
+                      current?.id === flight.id && current.leg === "trip" ? null : { id: flight.id, leg: "trip", tab: "itinerary" },
+                    )
+                  }
+                >
+                  {en ? "Booking details" : "تفاصيل الحجز"}
+                </button>
                 <button type="button" onClick={() => onBook(flight)}>
                   {en ? "Book now" : "احجز الآن"}
                 </button>

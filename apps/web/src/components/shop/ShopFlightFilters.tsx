@@ -41,6 +41,8 @@ type Props = {
   originLabel?: string;
   destinationLabel?: string;
   onChange: (next: FlightSearchFilters) => void;
+  /** Staff desk: slider ceilings and choices follow this result set. */
+  matchProvider?: boolean;
 };
 
 const BUCKET_COPY: Record<
@@ -69,14 +71,17 @@ export function ShopFlightFilters({
   originLabel,
   destinationLabel,
   onChange,
+  matchProvider = false,
 }: Props) {
   const { t, locale, currency: displayCurrency, formatMoney } = useShopI18n();
   const fromWord = t("fromPrice");
   const resolvedOrigin = originLabel || t("departure");
   const resolvedDestination = destinationLabel || t("destination");
   const [timeTab, setTimeTab] = useState<"depart" | "return">("depart");
-  const durationValue = Number(filters.maxDurationHours) || facets.durationMaxHours;
-  const priceValue = Number(filters.maxPrice) || facets.priceMaxMajor;
+  const durationCap = matchProvider ? Math.max(1, facets.durationMaxHours) : Math.max(facets.durationMaxHours, 8);
+  const priceCap = matchProvider ? Math.max(1, facets.priceMaxMajor) : Math.max(facets.priceMaxMajor, 50);
+  const durationValue = Number(filters.maxDurationHours) || durationCap;
+  const priceValue = Number(filters.maxPrice) || priceCap;
 
   function toggleBucket(
     field: "departureTimes" | "returnDepartureTimes",
@@ -141,6 +146,7 @@ export function ShopFlightFilters({
               onChange={() => onChange({ ...filters, stops: "any" })}
             />
           </label>
+          {matchProvider && facets.stops.direct === 0 ? null : (
           <label className="shop-flight-filter-radio">
             <em className="shop-flight-filter-price">
               {moneyOrEmpty(facets.stops.minDirect, facets.stops.currency, fromWord, formatMoney)}
@@ -153,6 +159,8 @@ export function ShopFlightFilters({
               onChange={() => onChange({ ...filters, stops: "0" })}
             />
           </label>
+          )}
+          {matchProvider && facets.stops.one === 0 ? null : (
           <label className="shop-flight-filter-radio">
             <em className="shop-flight-filter-price">
               {moneyOrEmpty(facets.stops.minOne, facets.stops.currency, fromWord, formatMoney)}
@@ -165,6 +173,7 @@ export function ShopFlightFilters({
               onChange={() => onChange({ ...filters, stops: "1" })}
             />
           </label>
+          )}
         </div>
       </section>
 
@@ -226,6 +235,7 @@ export function ShopFlightFilters({
           {DEPARTURE_BUCKETS.map((bucket) => {
             const checked = filters[activeField].includes(bucket.key);
             const count = activeCounts[bucket.key] || 0;
+            if (matchProvider && count === 0) return null;
             const copy = BUCKET_COPY[bucket.key];
             return (
               <label
@@ -251,8 +261,8 @@ export function ShopFlightFilters({
         <strong className="shop-flight-filter-title">{t("maxDuration")}</strong>
         <input
           type="range"
-          min={2}
-          max={Math.max(facets.durationMaxHours, 8)}
+          min={matchProvider ? 1 : 2}
+          max={durationCap}
           value={durationValue}
           onChange={(e) =>
             onChange({
@@ -269,8 +279,8 @@ export function ShopFlightFilters({
         <strong className="shop-flight-filter-title">{t("price")}</strong>
         <input
           type="range"
-          min={10}
-          max={Math.max(facets.priceMaxMajor, 50)}
+          min={matchProvider ? 1 : 10}
+          max={priceCap}
           value={priceValue}
           onChange={(e) =>
             onChange({

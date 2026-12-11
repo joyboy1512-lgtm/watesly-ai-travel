@@ -36,6 +36,8 @@ import {
   countFlightFilters,
   defaultFlightFilters as emptyFlightFilters,
   filterAndSortFlights,
+  minorToMajor,
+  totalTripDurationMinutes,
 } from "@/lib/flight-search";
 
 type TransferPointKind = "airport" | "hotel" | "address";
@@ -996,10 +998,23 @@ export default function InquiriesPage() {
     sortKey,
   ]);
 
-  const flightFacets = useMemo(
-    () => collectFlightFacets(search?.flights || []),
-    [search],
-  );
+  const flightFacets = useMemo(() => {
+    const flights = search?.flights || [];
+    const facets = collectFlightFacets(flights);
+    if (!flights.length) return facets;
+    const currency = flights[0]?.currency || "KWD";
+    const topMinor = flights.reduce((max, flight) => Math.max(max, flight.sellAmountMinor), 0);
+    let longest = 0;
+    for (const flight of flights) {
+      const minutes = totalTripDurationMinutes(flight);
+      if (minutes !== Number.MAX_SAFE_INTEGER) longest = Math.max(longest, minutes);
+    }
+    return {
+      ...facets,
+      priceMaxMajor: Math.max(1, Math.ceil(minorToMajor(topMinor, currency))),
+      durationMaxHours: Math.max(1, Math.ceil(longest / 60) || 1),
+    };
+  }, [search]);
   const ticketFlights = useMemo(() => {
     if (!search) return [];
     const ids = new Set(
@@ -2321,6 +2336,7 @@ export default function InquiriesPage() {
                       originLabel={form.originLabel || form.origin}
                       destinationLabel={form.destinationLabel || form.destination}
                       onChange={setShopFlightFilters}
+                      matchProvider
                     />
                   </aside>
                   <div className="shop-flight-results-main">

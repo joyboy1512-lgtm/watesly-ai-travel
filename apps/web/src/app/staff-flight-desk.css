@@ -501,8 +501,8 @@
 }
 
 .staff-ticket-head {
-  background: #f4f7f6;
-  border: 1px solid #d7e0e4;
+  background: #e4edf2;
+  border: 1px solid #c5d3de;
   border-radius: 12px;
   overflow: hidden;
   margin-bottom: 0.4rem;
@@ -511,14 +511,14 @@
 
 .staff-ticket-leg {
   display: grid;
-  grid-template-columns: max-content minmax(4.4rem, max-content) minmax(5.5rem, 1fr) minmax(4.4rem, max-content) 1.15rem;
+  grid-template-columns: 2.75rem minmax(6.4rem, 1.35fr) 4.7rem minmax(5.2rem, 1.15fr) 4.7rem 1.4rem;
   justify-content: stretch;
   align-items: center;
-  column-gap: 0.55rem;
-  row-gap: 0.15rem;
+  column-gap: 0.45rem;
+  row-gap: 0.12rem;
   min-width: 0;
   width: 100%;
-  padding: 0.78rem 0.7rem 0.62rem;
+  padding: 0.9rem 0.55rem 0.7rem;
 }
 
 .staff-ticket-leg-head {
@@ -535,12 +535,15 @@
 
 .staff-ticket-head .staff-ticket-col {
   text-align: center;
+  justify-self: center;
   border-radius: 0;
-  padding: 0 0 0.2rem;
+  padding: 0 0 0.28rem;
   background: transparent;
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   line-height: 1.15;
   white-space: nowrap;
+  color: #16343c;
+  font-weight: 800;
 }
 
 .staff-ticket-col-lead {
@@ -625,18 +628,31 @@
 }
 
 .staff-ticket-rule {
-  width: 1px;
+  width: 2px;
   height: auto;
   align-self: stretch;
-  margin-block: 1.35rem;
-  background: #c5d0d8;
+  margin-block: 0.85rem;
+  background: #16343c;
   justify-self: center;
 }
 
+.staff-ticket-logo {
+  display: grid;
+  place-items: center;
+  grid-row: 1;
+}
+
+.staff-ticket-logo img,
+.staff-ticket-logo .staff-ticket-mark {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+}
+
 .staff-ticket-air {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
+  display: grid;
+  align-content: center;
+  gap: 0.05rem;
   min-width: 0;
 }
 
@@ -671,10 +687,11 @@
 }
 
 .staff-ticket-air strong {
-  white-space: nowrap;
+  white-space: normal;
   overflow: visible;
-  text-overflow: unset;
-  line-height: 1.2;
+  line-height: 1.15;
+  font-size: 1.02rem;
+  color: #111;
 }
 
 .staff-ticket-air span,
@@ -684,9 +701,15 @@
   font-size: 0.72rem;
 }
 
+.staff-ticket-time {
+  text-align: center;
+}
+
 .staff-ticket-time strong {
   display: block;
-  font-size: 1.05rem;
+  font-size: 1.42rem;
+  font-weight: 800;
+  color: #111;
   font-variant-numeric: tabular-nums;
 }
 
@@ -704,24 +727,24 @@
   align-items: center;
   gap: 0.15rem;
   width: 100%;
-  color: #1a3946;
+  color: #111;
 }
 
 .staff-ticket-track i {
   flex: 1;
   height: 2px;
-  background: currentColor;
-  min-width: 1.2rem;
+  background: #111;
+  min-width: 0.8rem;
 }
 
 .staff-ticket-plane {
-  width: 14px;
-  height: 14px;
+  width: 22px;
+  height: 22px;
   flex: none;
 }
 
 .staff-ticket-more {
-  grid-column: 3;
+  grid-column: 4;
   grid-row: 2;
   justify-self: center;
   border: 0;
@@ -810,6 +833,22 @@
   white-space: nowrap;
 }
 
+.staff-ticket-stub-more {
+  width: 100%;
+  border: 1px solid #0f6b4c;
+  border-radius: 10px;
+  background: #fff;
+  color: #0f3d34;
+  min-height: 2.15rem;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.staff-ticket-stub-more.on {
+  background: #e7f4ee;
+}
+
 .staff-ticket-stub button,
 .staff-ticket-bar > button {
   width: 100%;
@@ -821,6 +860,16 @@
   font: inherit;
   font-weight: 800;
   cursor: pointer;
+}
+
+.staff-ticket-stub button.staff-ticket-stub-more {
+  background: #fff;
+  color: #0f3d34;
+  border: 1px solid #0f6b4c;
+}
+
+.staff-ticket-stub button.staff-ticket-stub-more.on {
+  background: #e7f4ee;
 }
 
 .staff-ticket-detail {
@@ -860,6 +909,12 @@
   padding: 0.75rem 0.9rem 0.95rem;
   display: grid;
   gap: 0.45rem;
+}
+
+.staff-ticket-itin-title {
+  display: block;
+  margin: 0.15rem 0;
+  color: #111;
 }
 
 .staff-ticket-itin-row {
@@ -1074,9 +1129,18 @@
   }
 
   .staff-ticket-leg {
-    grid-template-columns: max-content minmax(3.2rem, max-content) minmax(3.4rem, 1fr) minmax(3.2rem, max-content) 1.05rem;
-    column-gap: 0.4rem;
-    padding: 0.7rem 0.55rem 0.55rem;
+    grid-template-columns: 2.2rem minmax(0, 1.2fr) 3.5rem minmax(3.4rem, 1fr) 3.5rem 1.15rem;
+    column-gap: 0.28rem;
+    padding: 0.75rem 0.4rem 0.55rem;
+  }
+
+  .staff-ticket-time strong {
+    font-size: 1.05rem;
+  }
+
+  .staff-ticket-plane {
+    width: 16px;
+    height: 16px;
   }
 
   .staff-ticket-air strong {

@@ -98,6 +98,7 @@ function chromeArgs(profile) {
     "--mute-audio",
     "--disable-dev-shm-usage",
     "--window-size=1100,740",
+    "--force-device-scale-factor=1",
     `--user-data-dir=${profile}`,
     "--remote-debugging-pipe",
     "about:blank",
@@ -167,6 +168,24 @@ class ChromeSession {
     this.sessionId = attached.result?.sessionId || "";
     if (!this.sessionId) throw new Error("chrome_session_missing");
     await this.send("Page.enable", {}, this.sessionId);
+    await this.send("Emulation.setDeviceMetricsOverride", {
+      width: 1100,
+      height: 740,
+      deviceScaleFactor: 1,
+      mobile: false,
+    }, this.sessionId);
+  }
+
+  async pointer(type, x, y, buttons, clickCount) {
+    await this.send("Input.dispatchMouseEvent", {
+      type,
+      x,
+      y,
+      button: "left",
+      buttons,
+      clickCount,
+      pointerType: "mouse",
+    }, this.sessionId);
   }
 
   onData(chunk) {
@@ -236,20 +255,23 @@ class ChromeSession {
     const x = Math.max(0, Math.min(4000, Number(event.x) || 0));
     const y = Math.max(0, Math.min(4000, Number(event.y) || 0));
     if (event.type === "down") {
-      await this.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", buttons: 1, clickCount: 1 }, this.sessionId);
+      await this.pointer("mouseMoved", x, y, 0, 0);
+      await this.pointer("mousePressed", x, y, 1, 1);
       return;
     }
     if (event.type === "move") {
-      await this.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, button: "left", buttons: 1 }, this.sessionId);
+      await this.pointer("mouseMoved", x, y, 1, 0);
       return;
     }
     if (event.type === "up") {
-      await this.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", buttons: 0, clickCount: 1 }, this.sessionId);
+      await this.pointer("mouseReleased", x, y, 0, 1);
       return;
     }
     if (event.type === "click") {
-      await this.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", buttons: 1, clickCount: 1 }, this.sessionId);
-      await this.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", buttons: 0, clickCount: 1 }, this.sessionId);
+      await this.pointer("mouseMoved", x, y, 0, 0);
+      await this.pointer("mousePressed", x, y, 1, 1);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await this.pointer("mouseReleased", x, y, 0, 1);
       return;
     }
     if (event.type === "wheel") {
@@ -304,7 +326,7 @@ class ChromeSession {
   }
 
   async capture() {
-    const shot = await this.send("Page.captureScreenshot", { format: "jpeg", quality: 55 }, this.sessionId);
+    const shot = await this.send("Page.captureScreenshot", { format: "jpeg", quality: 62, optimizeForSpeed: true }, this.sessionId);
     return shot.result?.data || null;
   }
 
